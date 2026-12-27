@@ -18,6 +18,8 @@ try {
     process.once(signal, () => {
       server.close(() => pool.end().then(() => process.exit(0)))
       hub.closeAll()
+      // Browsers keep finished connections open for a while, and the server would wait for them.
+      setInterval(() => { if ('closeIdleConnections' in server) server.closeIdleConnections() }, 100)
     })
   }
 } catch (e) {

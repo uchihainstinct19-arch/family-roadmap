@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { after, before, beforeEach, test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { seedFamily } from '../seed.ts'
-import { client, signInAs, testApp, type TestApp } from './helpers.ts'
+import { client, signInAs, TEST_URL, testApp, type TestApp } from './helpers.ts'
 
 let t: TestApp
 before(async () => { t = await testApp() })
@@ -85,4 +87,25 @@ test('closing the hub ends every connection', async () => {
   t.hub.closeAll()
   await wait(50)
   assert.deepEqual(heard.map(h => h.done), [true, true])
+})
+
+test('a server with pages open stops at once', async () => {
+  const url = 'http://localhost:3309'
+  const server = spawn('node', ['server/index.ts'], { env: {
+    PATH: process.env.PATH, PORT: '3309', DATABASE_URL: TEST_URL, BETTER_AUTH_URL: url, BETTER_AUTH_SECRET: 'stop-test-secret-'.repeat(2), RATE_LIMIT: 'false',
+  } })
+  try {
+    await once(server.stdout, 'data')
+    const post = (path: string, body: object, cookie = '') => fetch(url + path, { method: 'POST', body: JSON.stringify(body), headers: { origin: url, 'content-type': 'application/json', cookie } })
+    const cookie = (await post('/api/auth/sign-in/anonymous', {})).headers.getSetCookie().map(c => c.split(';')[0]).join('; ')
+    await post('/api/families', { name: 'Ana', role: 'wife' }, cookie)
+    const pages = await Promise.all([1, 2, 3].map(() => fetch(`${url}/api/events`, { headers: { cookie } })))
+    assert.deepEqual(pages.map(p => p.status), [200, 200, 200])
+    const from = Date.now()
+    server.kill('SIGTERM')
+    assert.deepEqual(await once(server, 'exit'), [0, null])
+    assert.ok(Date.now() - from < 2000, `it took ${Date.now() - from} ms`)
+  } finally {
+    server.kill('SIGKILL')
+  }
 })

@@ -6,7 +6,7 @@ import { createPool, migrate } from '../db.ts'
 import { createHub, type Hub } from '../live.ts'
 import type { SendCode } from '../mail.ts'
 
-const TEST_URL = process.env.TEST_DATABASE_URL ?? 'postgres://roadmap:roadmap@127.0.0.1:5435/roadmap_test'
+export const TEST_URL = process.env.TEST_DATABASE_URL ?? 'postgres://roadmap:roadmap@127.0.0.1:5435/roadmap_test'
 
 /** An empty test database. Refuses any database whose name does not end in _test. */
 export async function emptyDatabase(url = TEST_URL): Promise<string> {
