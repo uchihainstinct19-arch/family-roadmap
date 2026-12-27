@@ -2,7 +2,7 @@
 
 A couple sorts their values, writes missions, plans them together, and follows everything on one timeline that ends at Heaven. In English and Bahasa Indonesia.
 
-Built so far (phases 1 and 2): the family gallery, every family's read-only map and timeline, registering with a name and a role, logging in with an emailed code, Google or Facebook, inviting a partner with a link that works once, sorting values together, writing the family vision, and seeing each other's changes at once. Visitors can keep favorites in their browser and start their own family with a copy of a roadmap they see. Missions, comparing and planning come next. The design is in `docs/superpowers/specs/`, the original brief in `docs/reference/`.
+Built so far (phases 1 to 3): the family gallery, every family's read-only map and timeline, registering with a name and a role, logging in with an emailed code, Google or Facebook, inviting a partner with a link that works once, sorting values together, writing the family vision, writing missions in private and submitting them to each other, seeing how well a mission fits the family's values and vision, looking at a mission in 3D, and seeing each other's changes at once. Someone without a family yet can write their own missions first and bring them along later. Visitors can keep favorites in their browser and start their own family with a copy of a roadmap they see. Comparing missions, setting priorities and planning the years come next. The design is in `docs/superpowers/specs/`, the original brief in `docs/reference/`.
 
 ## Run it
 
