@@ -55,8 +55,8 @@ export function client(t: TestApp, origin: string | null = 'http://localhost:330
   async function send(method: string, path: string, body?: unknown) {
     const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') })
     if (origin) headers.set('origin', origin)
-    if (body !== undefined) headers.set('content-type', 'application/json')
-    const r = await t.app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+    if (body !== undefined) headers.set('content-type', Buffer.isBuffer(body) ? 'image/png' : 'application/json')
+    const r = await t.app.request(path, { method, headers, body: Buffer.isBuffer(body) ? new Uint8Array(body) : body === undefined ? undefined : JSON.stringify(body) })
     for (const line of r.headers.getSetCookie()) {
       const [pair, ...attributes] = line.split(';')
       const at = pair.indexOf('=')
@@ -70,6 +70,7 @@ export function client(t: TestApp, origin: string | null = 'http://localhost:330
     get: (path: string) => send('GET', path),
     post: (path: string, body: unknown = {}) => send('POST', path, body),
     patch: (path: string, body: unknown) => send('PATCH', path, body),
+    put: (path: string, body: Buffer) => send('PUT', path, body),
     del: (path: string) => send('DELETE', path),
     me: async () => (await self.get('/api/me')).json() as Promise<any>,
     async anonymous() {

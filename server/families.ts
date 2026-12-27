@@ -3,6 +3,7 @@ import type pg from 'pg'
 import { toCard } from '../shared/names.ts'
 import type { FamilyName, GalleryCard, PublicFamily, PublicMission, Role, Status } from '../shared/types.ts'
 import { tx } from './db.ts'
+import { isId } from './input.ts'
 import { newInvitation } from './invitations.ts'
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
@@ -98,7 +99,7 @@ export type Gallery = { own: (GalleryCard & { listed: boolean }) | null; cards: 
 function readCursor(cursor: string): [time: string, id: string] | null {
   try {
     const [time, id] = JSON.parse(Buffer.from(cursor, 'base64url').toString())
-    return /^\d{1,16}$/.test(time) && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) ? [time, id] : null
+    return /^\d{1,16}$/.test(time) && isId(id) ? [time, id] : null
   } catch {
     return null
   }

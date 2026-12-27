@@ -21,4 +21,7 @@ export function readName(v: unknown, max = 30): string | null {
 export const readYear = (v: unknown, min: number, max: number): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null
 
+/** An id of ours. Anything else would make the database raise an error. */
+export const isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v)
+
 export const invalid = (field: string) => ({ error: 'invalid', field })
