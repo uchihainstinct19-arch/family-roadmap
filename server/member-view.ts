@@ -2,6 +2,7 @@ import type pg from 'pg'
 import { otherRole } from '../shared/names.ts'
 import type { MemberFamily } from '../shared/types.ts'
 import { publicView } from './families.ts'
+import { readMissions } from './missions.ts'
 
 /** What one partner may see of their own family: everything public, and what only the two of them share. */
 export async function memberView(pool: pg.Pool, userId: string, baseUrl: string): Promise<MemberFamily | null> {
@@ -10,7 +11,7 @@ export async function memberView(pool: pg.Pool, userId: string, baseUrl: string)
      from family_member m join family f on f.id = m.family_id where m.user_id = $1`, [userId])
   if (!m) return null
   const own = async (sql: string) => (await pool.query(sql, [m.id])).rows
-  const [[f], values, [vision], discussion, [invitation]] = await Promise.all([
+  const [[f], values, [vision], discussion, [invitation], mine] = await Promise.all([
     publicView(pool, [m.id]),
     own(`select id, note from family_value where family_id = $1 and note <> ''`),
     own(`select title, statement, horizon_year, value_ids, skipped, agreed_by_wife, agreed_by_husband,
@@ -20,6 +21,7 @@ export async function memberView(pool: pg.Pool, userId: string, baseUrl: string)
          where n.family_id = $1 and n.mission_id is null order by n.created_at, n.id`),
     own(`select token, expires_at, case when status = 'pending' and expires_at <= now() then 'expired' else status end as status
          from invitation where family_id = $1 order by created_at desc limit 1`),
+    readMissions(pool, { familyId: m.id, ownerId: userId }),
   ])
   const partner = otherRole(m.role)
   const partnerName: string = f.members[partner] ? '' : m.pending_partner_name
@@ -40,5 +42,6 @@ export async function memberView(pool: pg.Pool, userId: string, baseUrl: string)
       image: vision?.image != null ? `/api/family/vision/image?v=${vision.image}` : null,
       discussion: discussion.map(n => ({ id: n.id, by: n.author_role, name: n.name, text: n.text, at: n.created_at.toISOString() })),
     },
+    written: { mine, partner: null },
   }
 }

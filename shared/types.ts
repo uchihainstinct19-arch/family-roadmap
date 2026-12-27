@@ -49,4 +49,6 @@ export type MemberFamily = PublicFamily & {
     title: string; statement: string; horizonYear: number | null; valueIds: string[]; skipped: boolean
     agreed: Record<Role, boolean>; image: string | null; discussion: Note[]
   }
+  /** What each has written. The partner's are null until every one of them is submitted. */
+  written: { mine: WrittenMission[]; partner: WrittenMission[] | null }
 }

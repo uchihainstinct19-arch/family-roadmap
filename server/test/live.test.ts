@@ -73,11 +73,37 @@ test('joining and declining are announced, also to the family that closes', asyn
   await Promise.all([a.stop(), b.stop()])
 })
 
-test('listening needs a family', async () => {
+test('listening needs an account', async () => {
   const c = client(t)
   assert.equal((await c.get('/api/events')).status, 401)
   await c.anonymous()
-  assert.equal((await c.get('/api/events')).status, 404)
+  await (await listen(c)).stop()
+})
+
+test('a change to a draft reaches only its author', async () => {
+  const { userIds } = await seedFamily(t.pool)
+  const [wife, husband] = [await signInAs(t, userIds.wife), await signInAs(t, userIds.husband)]
+  const [one, two, his] = [await listen(wife), await listen(wife), await listen(husband)]
+  const { rows: [{ id }] } = await t.pool.query('update mission set submitted_at = null where owner_user_id = $1 returning id', [userIds.wife])
+  assert.equal((await wife.patch(`/api/missions/${id}`, { title: 'Secret' })).status, 204)
+  await wait(200)
+  assert.equal(one.text, 'event: changed\ndata: \n\n')
+  assert.equal(two.text, one.text)
+  assert.equal(his.text, '')
+  await Promise.all([one, two, his].map(x => x.stop()))
+})
+
+test('someone without a family hears their own changes, and that a family starts', async () => {
+  const c = client(t)
+  await c.anonymous()
+  const heard = await listen(c)
+  await c.post('/api/missions')
+  await wait(50)
+  assert.equal(heard.text, 'event: changed\ndata: \n\n')
+  await c.post('/api/families', { name: 'Ana', role: 'wife' })
+  await wait(50)
+  assert.equal(heard.text, 'event: changed\ndata: \n\n'.repeat(2))
+  await heard.stop()
 })
 
 test('closing the hub ends every connection', async () => {

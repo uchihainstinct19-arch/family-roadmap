@@ -1,7 +1,7 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import type pg from 'pg'
 import { QUADRANTS } from '../shared/vocabulary.ts'
-import { invalid, isId, readBody, readName, readText, readYear } from './input.ts'
+import { invalid, isId, readBody, readIds, readName, readPatch, readText, readYear, type Readers } from './input.ts'
 import { createInvitation, revokeInvitation } from './invitations.ts'
 import type { Hub } from './live.ts'
 import { swapRole, updateFamily, type FamilyPatch, type Member } from './setup.ts'
@@ -11,8 +11,6 @@ import { addVisionNote, agree, pictureType, readPicture, setPicture, updateVisio
 const gone = { error: 'not_found' }
 type Env = { Variables: { userId: string; member: Member } }
 
-/** Each field of a patch, with how it is read. Undefined means it cannot be used. */
-type Readers<P> = { [K in keyof P]-?: (v: unknown) => P[K] | undefined }
 const FAMILY: Readers<FamilyPatch> = {
   listed: v => (typeof v === 'boolean' ? v : undefined),
   name: v => (typeof v === 'string' && !v.trim() ? '' : readName(v, 60) ?? undefined),
@@ -25,19 +23,8 @@ const VISION: Readers<VisionPatch> = {
   title: v => readText(v, 80) ?? undefined,
   statement: v => readText(v, 600) ?? undefined,
   horizonYear: v => (v === null ? null : readYear(v, 1950, 2150) ?? undefined),
-  valueIds: v => (Array.isArray(v) && v.length <= 100 && v.every(isId) ? [...new Set(v)] : undefined),
+  valueIds: readIds,
   skipped: v => (typeof v === 'boolean' ? v : undefined),
-}
-
-/** The patch in this body, or the name of the first field that cannot be used. */
-function readPatch<P extends object>(readers: Readers<P>, body: Record<string, unknown>): P | string {
-  const patch: Record<string, unknown> = {}
-  for (const [field, read] of Object.entries(readers) as [string, (v: unknown) => unknown][]) {
-    if (!(field in body)) continue
-    patch[field] = read(body[field])
-    if (patch[field] === undefined) return field
-  }
-  return Object.keys(patch).length ? patch as P : 'body'
 }
 
 /** Everything a member does to their own family. The person is signed in already. */

@@ -27,3 +27,20 @@ export const readYear = (v: unknown, min: number, max: number): number | null =>
 export const isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v)
 
 export const invalid = (field: string) => ({ error: 'invalid', field })
+
+/** Ids of ours, each once. */
+export const readIds = (v: unknown): string[] | undefined => (Array.isArray(v) && v.length <= 100 && v.every(isId) ? [...new Set(v)] : undefined)
+
+/** Each field of a patch, with how it is read. Undefined means it cannot be used. */
+export type Readers<P> = { [K in keyof P]-?: (v: unknown) => P[K] | undefined }
+
+/** The patch in this body, or the name of the first field that cannot be used. */
+export function readPatch<P extends object>(readers: Readers<P>, body: Record<string, unknown>): P | string {
+  const patch: Record<string, unknown> = {}
+  for (const [field, read] of Object.entries(readers) as [string, (v: unknown) => unknown][]) {
+    if (!(field in body)) continue
+    patch[field] = read(body[field])
+    if (patch[field] === undefined) return field
+  }
+  return Object.keys(patch).length ? patch as P : 'body'
+}

@@ -20,7 +20,7 @@ test('two servers starting together both succeed', async () => {
 test('migrating again changes nothing', async () => {
   await migrate(a)
   const { rows } = await a.query('select name from schema_migration')
-  assert.deepEqual(rows.map(r => r.name), ['001_core.sql', '002_setup.sql'])
+  assert.deepEqual(rows.map(r => r.name), ['001_core.sql', '002_setup.sql', '003_missions.sql'])
 })
 
 test('one wife per family', async () => {

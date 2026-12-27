@@ -18,6 +18,7 @@ import { acceptInvitation, declineInvitation, readInvitation } from './invitatio
 import { createLimiter } from './limit.ts'
 import type { Hub } from './live.ts'
 import { memberView } from './member-view.ts'
+import { missionRoutes } from './mission-routes.ts'
 import { markRead } from './notices.ts'
 
 export type Deps = { config: Config; pool: pg.Pool; auth: Auth; hub: Hub }
@@ -122,6 +123,7 @@ export function createApp({ config, pool, auth, hub }: Deps) {
       if (!source) return c.json({ error: 'source_gone' }, 404)
     }
     const { publicId } = await createFamily(pool, c.get('userId'), { name, role: body.role }, source ?? undefined)
+    hub.changed(c.get('userId'))
     return c.json({ id: publicId }, 201)
   })
 
@@ -151,6 +153,7 @@ export function createApp({ config, pool, auth, hub }: Deps) {
     const joined = await acceptInvitation(pool, c.req.param('token'), c.get('userId'), { name, role: body.role })
     if (typeof joined === 'string') return c.json({ error: joined }, joined === 'not_found' ? 404 : 409)
     hub.changed(joined.familyId)
+    hub.changed(c.get('userId'))
     if (joined.closedFamily) hub.changed(joined.closedFamily)
     return c.json({ missions: joined.missions, values: joined.values })
   })
@@ -161,14 +164,13 @@ export function createApp({ config, pool, auth, hub }: Deps) {
     return c.body(null, 204)
   })
 
-  /** Stays open and says when the family changed. The page then reads its snapshot again. */
+  /** Stays open and says when the family changed, or the person's own missions when they have none. The page then reads its snapshot again. */
   api.get('/events', signedIn, async c => {
     const { rows: [m] } = await pool.query('select family_id from family_member where user_id = $1', [c.get('userId')])
-    if (!m) return c.json({ error: 'not_found' }, 404)
     return streamSSE(c, async stream => {
       const ended = Promise.withResolvers<void>()
       stream.onAbort(ended.resolve)
-      const leave = hub.add(m.family_id, { userId: c.get('userId'), send: () => { stream.writeSSE({ event: 'changed', data: '' }) }, close: ended.resolve })
+      const leave = hub.add(m?.family_id ?? c.get('userId'), { userId: c.get('userId'), send: () => { stream.writeSSE({ event: 'changed', data: '' }) }, close: ended.resolve })
       // A line now and then shows proxies that the connection is in use.
       stream.write(': \n\n')
       const beat = setInterval(() => { stream.write(': \n\n') }, 25_000)
@@ -180,6 +182,9 @@ export function createApp({ config, pool, auth, hub }: Deps) {
 
   api.use('/family/*', signedIn)
   api.route('/family', familyRoutes({ pool, hub, limitUploads: limited(20, 10) }))
+
+  api.use('/missions/*', signedIn)
+  api.route('/missions', missionRoutes({ pool, hub }))
 
   api.delete('/other-start/:id', signedIn, async c => {
     await pool.query('delete from family where other_start_of = $1 and public_id = $2', [c.get('userId'), c.req.param('id')])

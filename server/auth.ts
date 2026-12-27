@@ -54,7 +54,7 @@ export function createAuth(config: Config, pool: pg.Pool, sendCode: SendCode, hu
         async onLinkAccount({ anonymousUser, newUser, ctx }) {
           const linked = await linkAccount(pool, anonymousUser.user.id, newUser.user.id)
           if (linked !== 'partners_login') {
-            if (linked.left) hub.changed(linked.left, anonymousUser.user.id)
+            if (linked.left) hub.changed(linked.left, { except: anonymousUser.user.id })
             return
           }
           // The answer already carries a session for the partner's account. It must not reach this browser.
