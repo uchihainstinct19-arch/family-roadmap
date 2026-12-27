@@ -608,3 +608,12 @@ a.gcard{color:inherit;text-decoration:none}
 .av.pending{filter:grayscale(1);opacity:.45}
 .g-more{display:flex;justify-content:center;margin-top:22px}
 main:focus{outline:none}
+
+/* The timeline is placed by --ppy, pixels per year, so zooming only changes that one number. */
+.tl-track{width:calc((56 + var(--span)*var(--ppy))*1px)}
+.tl-tick,.tl-gap,.tl-node,.tl-empty{left:calc((56 + var(--d)*var(--ppy))*1px)}
+.tl-curve{left:56px;width:calc(var(--span)*var(--ppy)*1px)}
+.mm-dot{left:calc((56 + var(--d)*var(--ppy))/(56 + var(--span)*var(--ppy))*100%)}
+.tl-scroll{touch-action:pan-x pan-y}
+.tl-detail:not(.open) .tld-clip{visibility:hidden;transition:visibility 0s .55s}
+@media (pointer:coarse){.tl-dot::before{content:"";position:absolute;inset:-12px}}

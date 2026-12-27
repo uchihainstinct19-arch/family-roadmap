@@ -13,6 +13,7 @@ import { TabBar } from './components/TabBar.tsx'
 import { ToastProvider } from './components/Toast.tsx'
 import { LangProvider, useLang } from './lib/lang.tsx'
 import { MeProvider, useMe } from './lib/me.tsx'
+import { FamilyPage } from './pages/FamilyPage.tsx'
 import { Gallery } from './pages/Gallery.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 
@@ -38,6 +39,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Member><p /></Member>} />
             <Route path="/gallery" element={<Gallery />} />
+            <Route path="/f/:id" element={<FamilyPage />} />
             <Route path="/family" element={<Member><p /></Member>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
