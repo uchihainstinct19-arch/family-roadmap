@@ -2,6 +2,8 @@
 
 A couple sorts their values, writes missions, plans them together, and follows everything on one timeline that ends at Heaven. In English and Bahasa Indonesia.
 
+It looks and works like a planning desk: the family's journey on a canvas in the middle, the family on the left, whatever is selected on the right, and a dock below. A tablet folds the left side to icons, and a phone keeps the canvas and opens the rest from its edges.
+
 Built so far (phases 1 to 3): the family gallery, every family's read-only map and timeline, registering with a name and a role, logging in with an emailed code, Google or Facebook, inviting a partner with a link that works once, sorting values together, writing the family vision, writing missions in private and submitting them to each other, seeing how well a mission fits the family's values and vision, looking at a mission in 3D, and seeing each other's changes at once. Someone without a family yet can write their own missions first and bring them along later. Visitors can keep favorites in their browser and start their own family with a copy of a roadmap they see. Comparing missions, setting priorities and planning the years come next. The design is in `docs/superpowers/specs/`, the original brief in `docs/reference/`.
 
 ## Run it

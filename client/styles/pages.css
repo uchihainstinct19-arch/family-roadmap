@@ -50,7 +50,6 @@ button.vchip:hover{transform:translateY(-1px)}
 .v-hint{margin-bottom:14px}
 .vsel>*+*{margin-top:10px}
 .vsel>.tagrow+.cap{margin-top:18px}
-.vsel h2{overflow-wrap:anywhere}
 .vsel .field{margin:16px 0 4px}
 .vsel>.link{display:block;margin-top:20px;font-size:13px}
 @container canvas (max-width:720px){
@@ -191,7 +190,6 @@ a.gcard{color:inherit;text-decoration:none}
 .signin .quiet{margin-bottom:12px}
 #keep{scroll-margin-top:16px}
 #keep>.quiet{margin-top:16px}
-.g-thumb b,.duo b,.g-who b{overflow-wrap:anywhere}
 .mrow-title,.edit .big{overflow-wrap:anywhere}
 .edit fieldset.all{margin:0}
 .edit .seg+.quiet{margin-top:6px}
@@ -201,7 +199,6 @@ a.gcard{color:inherit;text-decoration:none}
 .mrow.aside .mrow-main{flex:1 1 220px;cursor:auto}
 .mrow.aside .mrow-main:hover .mrow-title{transform:none}
 .own-values{margin-top:10px}
-.own-values .tag{white-space:normal;overflow-wrap:anywhere}
 .own-values .tag>button{background:none;border:0;margin:-4px -8px -4px 4px;padding:4px 8px;cursor:pointer;color:var(--ink-2)}
 .own-values .tag>button:hover{color:var(--ink)}
 .col>.panel+.panel{margin-top:18px}
@@ -215,11 +212,11 @@ a.gcard{color:inherit;text-decoration:none}
 .mcards{display:grid;gap:13px;margin-top:10px}
 .mcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 12px;align-items:start;width:100%;padding:14px 16px 13px;text-align:left;cursor:pointer;color:var(--ink)}
 .mcard>*{grid-column:1/-1}
-.mcard-title{grid-column:1;font:600 20px/1.18 var(--serif);overflow-wrap:anywhere}
+.mcard-title{grid-column:1;font:600 20px/1.18 var(--serif)}
 .mcard>.av{grid-column:2;grid-row:1}
 .mcard .mrow-meta{color:var(--ink)}.mcard .dur{background:rgba(255,252,244,.62)}
 .mcard .flag{background:rgba(255,252,244,.62)}
-.mcard .tag{font-size:11.5px;padding:2px 9px;background:rgba(255,252,244,.75);white-space:normal}
+.mcard .tag{font-size:11.5px;padding:2px 9px;background:rgba(255,252,244,.75)}
 .mcard .align i{background:rgba(255,252,244,.8)}
 .mcard .align-1 i:nth-child(1),.mcard .align-2 i:nth-child(-n+2),.mcard .align-3 i{background:var(--ink-2)}
 .mcard[aria-pressed=true]{box-shadow:var(--press),inset 0 0 0 2px var(--ink)}

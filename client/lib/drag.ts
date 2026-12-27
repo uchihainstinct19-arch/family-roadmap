@@ -2,9 +2,10 @@ import { useEffect, useRef, type RefObject } from 'react'
 
 /**
  * Drag and drop with mouse, pen and finger, inside one container. Things to drag carry `data-drag` with their id,
- * places to drop carry `data-drop` with theirs. `before` is the thing it was dropped in front of, if any.
+ * places to drop carry `data-drop` with theirs. `before` is the thing it was dropped in front of, if any, and `at` is where it
+ * was let go.
  */
-export function useDrag<E extends HTMLElement>(onDrop: (id: string, zone: string, before: string | null) => void): RefObject<E | null> {
+export function useDrag<E extends HTMLElement>(onDrop: (id: string, zone: string, before: string | null, at: DOMRect) => void): RefObject<E | null> {
   const box = useRef<E>(null)
   const drop = useRef(onDrop)
   drop.current = onDrop
@@ -51,10 +52,12 @@ export function useDrag<E extends HTMLElement>(onDrop: (id: string, zone: string
       const by = e.clientY < 90 ? -12 : e.clientY > innerHeight - 120 ? 12 : 0
       if (by) for (const s of [window, document.getElementById('view')]) s?.scrollBy(0, by)
     }
+    let at = new DOMRect()
     function letGo(): Held | null {
       const d = held
       held = null
       if (!d?.ghost) return null
+      at = d.ghost.getBoundingClientRect()
       d.ghost.remove()
       d.src.classList.remove('dragging')
       document.body.classList.remove('is-dragging')
@@ -70,7 +73,7 @@ export function useDrag<E extends HTMLElement>(onDrop: (id: string, zone: string
       const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault() }
       addEventListener('click', swallow, { capture: true, once: true })
       setTimeout(() => removeEventListener('click', swallow, { capture: true }), 50)
-      if (d.zone) drop.current(d.id, d.zone.dataset.drop!, d.before?.dataset.drag ?? null)
+      if (d.zone) drop.current(d.id, d.zone.dataset.drop!, d.before?.dataset.drag ?? null, at)
     }
     const cancel = () => { letGo() }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') letGo() }

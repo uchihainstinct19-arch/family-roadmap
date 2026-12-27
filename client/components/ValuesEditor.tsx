@@ -8,6 +8,7 @@ import { useDesk } from '../lib/desk.tsx'
 import { useDrag } from '../lib/drag.ts'
 import { useLang } from '../lib/lang.tsx'
 import { useFamily, useMe } from '../lib/me.tsx'
+import { useSettle } from '../lib/motion.ts'
 import { useScreen } from '../lib/screen.ts'
 import { SavedField } from './SavedField.tsx'
 import { useToast } from './Toast.tsx'
@@ -28,7 +29,11 @@ export function ValuesEditor() {
   const { selection, select, clear, detail } = useDesk(), wide = useScreen() === 'desktop'
   const selected = selection?.kind === 'value' ? selection.id : null
   const [own, setOwn] = useState('')
-  const box = useDrag<HTMLDivElement>((id, zone, before) => move(id, zone === TRAY ? null : zone as Quadrant, before))
+  const box = useDrag<HTMLDivElement>((id, zone, before, dropped) => {
+    from(id, dropped)
+    move(id, zone === TRAY ? null : zone as Quadrant, before)
+  })
+  const from = useSettle(box, 'data-drag', values.map(v => v.id + v.quadrant).join())
 
   const current = values.find(v => v.id === selected)
   const gone = t('That value is no longer here', 'Nilai itu sudah tidak ada')

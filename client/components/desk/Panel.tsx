@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useDesk } from '../../lib/desk.tsx'
 import { useLang } from '../../lib/lang.tsx'
+import { slideIn } from '../../lib/motion.ts'
 import { useScreen } from '../../lib/screen.ts'
 
 /**
@@ -11,12 +12,14 @@ import { useScreen } from '../../lib/screen.ts'
 export function Panel({ label, open, wide, children }: { label: string; open: boolean; wide?: boolean; children: ReactNode }) {
   const { t } = useLang()
   const { clear, selection } = useDesk()
-  const over = useScreen() !== 'desktop'
+  const screen = useScreen(), over = screen !== 'desktop'
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // What had the focus may have been in the panel and be gone from it.
     if (open && (over ? !box.current!.contains(document.activeElement) : document.activeElement === document.body)) box.current!.focus({ preventScroll: true })
   }, [open, over, selection])
+  // From the side no further than the margin beside it, so it never starts outside the window.
+  useLayoutEffect(() => { if (open) slideIn(box.current!, screen === 'phone' ? '0,60px' : '14px,0') }, [open])
   if (over && !open) return null
   return <>
     {over && <div className="scrim" onClick={() => clear(true)} />}

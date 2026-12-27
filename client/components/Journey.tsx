@@ -8,6 +8,7 @@ import { FLAGS, roleLabel } from '../../shared/vocabulary.ts'
 import { endYear, progress } from '../../shared/years.ts'
 import { missionOf, useDesk, type Selection } from '../lib/desk.tsx'
 import { useLang } from '../lib/lang.tsx'
+import { reduced } from '../lib/motion.ts'
 import { useScreen } from '../lib/screen.ts'
 import { Branch, type Placed } from './Branch.tsx'
 import { FlagMark } from './marks.tsx'
@@ -22,7 +23,6 @@ const AXIS = 46
 /** Beyond the last lane, for the names on it. */
 const RIM = 34
 const NOBODY: Set<string> = new Set()
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const glide = (): ScrollBehavior => (reduced() ? 'auto' : 'smooth')
 /** Places something d years after the start; --ppy, pixels per year, comes from the journey. */
 const at = (d: number, more?: Record<string, string | number>) => ({ '--d': d, ...more }) as CSSProperties
@@ -237,7 +237,8 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, key
     const frame = requestAnimationFrame(() => {
       const sc = scroll.current, e = sc?.querySelector('.bead[aria-pressed=true], .br.sel .br-bar, .pearl[aria-pressed=true]')
       if (!sc || !e) return
-      const over = document.querySelector('[data-panel][aria-modal]')?.getBoundingClientRect()
+      // Where the panel will lie. It may still be sliding in.
+      const box = document.querySelector<HTMLElement>('[data-panel][aria-modal]'), over = box && { left: box.offsetLeft, top: box.offsetTop }
       const r = e.getBoundingClientRect(), s = sc.getBoundingClientRect(), beside = over && over.left > s.left + 40
       const right = beside ? Math.min(s.right, over.left) : s.right, width = right - s.left
       const left = r.left >= s.left + 20 && r.right <= right - 20 ? 0 : r.width < width - 40 ? (r.left + r.right) / 2 - (s.left + right) / 2 : r.left - s.left - 40

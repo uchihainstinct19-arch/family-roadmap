@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { details, expect, family, noSidewaysScroll, otherBrowser, panel, test, watch } from './fixtures.ts'
+import { details, dock, expect, family, noSidewaysScroll, otherBrowser, panel, test, watch } from './fixtures.ts'
 
 const words = {
   en: {
@@ -108,6 +108,22 @@ for (const lang of ['en', 'id'] as const) {
     await expect(visitor.page.locator('main')).toContainText('A home with an open door')
     await expect(visitor.page.locator('main')).not.toContainText('We want to dance at eighty')
     expect(JSON.stringify(await visitor.page.evaluate(id => fetch(`/api/families/${id}`).then(r => r.json()), id))).not.toMatch(/See the sea|Our own home/)
+    // Through the dock and the canvas.
+    for (let i = 0; i < 2; i++) await ana.keyboard.press('Escape')
+    const places = await dock(ana).getByRole('link').count()
+    for (let i = 0; i < places; i++) {
+      const link = dock(ana).getByRole('link').nth(i)
+      await link.click()
+      await expect(link).toHaveAttribute('aria-current', 'page')
+      await expect(ana.getByRole('heading', { level: 1 }).first()).toBeVisible()
+      await noSidewaysScroll(ana)
+    }
+    await dock(ana).getByRole('link').first().click()
+    await ana.locator('.br-hit').filter({ hasText: 'See the sea' }).click()
+    await expect(details(ana).getByRole('heading', { name: 'See the sea' })).toBeVisible()
+    await ana.keyboard.press('Escape')
+    await expect(details(ana)).toHaveCount(0)
+
     await ana.goto('/family')
     await ana.getByRole('checkbox', { name: w.listed }).uncheck()
     await expect.poll(async () => (await family(ana, server)).listed).toBe(false)

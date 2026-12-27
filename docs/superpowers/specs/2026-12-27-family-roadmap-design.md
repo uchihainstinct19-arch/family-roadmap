@@ -4,7 +4,7 @@ Date: 2026-12-27. Status: approved by the owner on 2026-12-27, with the publishe
 
 ## How to read this
 
-Three sources, in order of authority:
+For look and layout `2026-12-27-workspace-revamp-design.md` comes before everything below. For the rest, three sources, in order of authority:
 
 1. **This document**, for how it is built and for every gap or change listed here.
 2. **`docs/reference/build-prompt.md`**, the owner's full requirements. Everything in it applies unless this document says otherwise. It is not repeated here.

@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import type { Page } from '@playwright/test'
 import { seedFamily } from '../server/seed.ts'
-import { expect, signInAs, test } from './fixtures.ts'
+import { call, details, expect, signInAs, startFamily, test } from './fixtures.ts'
 
 type Rgb = [number, number, number]
 const light = (c: Rgb) => {
@@ -102,3 +104,120 @@ test('a key goes down when it is pressed', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   expect((await press()).move).toBe('none')
 })
+
+/** Writes down everything the page's scripts set in motion. */
+const record = (page: Page) => page.addInitScript(() => {
+  const seen: { what: string; ms: number }[] = (window as any).moved = []
+  const animate = Element.prototype.animate
+  Element.prototype.animate = function (frames, options) {
+    seen.push({ what: this.matches('[data-panel]') ? 'panel' : this.className, ms: typeof options === 'number' ? options : Number(options?.duration) + (options?.delay ?? 0) })
+    return animate.call(this, frames, options)
+  }
+})
+const moved = (page: Page) => page.evaluate(() => (window as any).moved as { what: string; ms: number }[])
+
+test('the panel slides in, and a card that changes place settles there', async ({ page, server }) => {
+  await record(page)
+  await startFamily(page, server)
+  for (const name of ['Faith', 'Love']) await call(page, server, 'POST', '/family/values', { name })
+  await page.goto('/values')
+  await page.locator('button.vchip').filter({ hasText: 'Faith' }).click()
+  await expect.poll(async () => (await moved(page)).filter(m => m.what === 'panel').length).toBeGreaterThan(0)
+  expect((await moved(page)).filter(m => m.what.startsWith('vchip'))).toEqual([])
+  await details(page).getByRole('button', { name: 'Live it now' }).click()
+  await expect(page.getByRole('region', { name: /^Live it now/ })).toContainText('Faith')
+  await expect.poll(async () => (await moved(page)).filter(m => m.what.startsWith('vchip')).length).toBeGreaterThan(0)
+  for (const m of await moved(page)) expect(m.ms, m.what).toBeLessThanOrEqual(350)
+  // It comes to rest where the page puts it.
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('[data-panel], .vchip')].map(e => getComputedStyle(e).transform + getComputedStyle(e).opacity))).toEqual(['none1', 'none1', 'none1'])
+})
+
+test('with reduced motion nothing moves on any page', async ({ page, server }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await record(page)
+  const { publicId, userIds } = await seedFamily(server.pool, { published: false })
+  const still = async (where: string) => {
+    expect(await page.evaluate(() => document.getAnimations().map(a => (a as CSSAnimation).animationName ?? 'transition')), where).toEqual([])
+    expect(await moved(page), where).toEqual([])
+  }
+  const visit = async (path: string) => {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+    await still(path)
+  }
+  for (const path of ['/gallery', `/f/${publicId}`, `/f/${publicId}?view=vision`, `/f/${publicId}?view=values`, '/nowhere']) await visit(path)
+  await signInAs(page, server, userIds.wife)
+  for (const [path, first] of [['/', '.br-hit'], ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard']]) {
+    await visit(path)
+    if (!first) continue
+    await page.locator(first).first().click()
+    await expect(details(page)).toBeVisible()
+    await still(`${path}, something selected`)
+  }
+})
+
+test('the first script stays small', () => {
+  const dir = new URL('../client/dist/assets/', import.meta.url), file = readdirSync(dir).find(f => /^index-.*\.js$/.test(f))!
+  expect(gzipSync(readFileSync(new URL(file, dir))).length).toBeLessThanOrEqual(139_272 + 40_960)
+})
+
+/** Every text that is cut off, or sticks out of the panel it belongs to. The journey and the row of steps scroll sideways, so they may. */
+const cut = (page: Page) => page.evaluate(() => {
+  const found: string[] = []
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  while (walker.nextNode()) {
+    const e = walker.currentNode.parentElement!, text = walker.currentNode.textContent!.trim()
+    if (!text || e.closest('svg, script, style, option, .sr, .skip, .tl, .steps, .toast') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    const range = document.createRange()
+    range.selectNodeContents(walker.currentNode)
+    const r = range.getBoundingClientRect()
+    if (r.width <= 1) continue
+    for (let box: Element | null = e; box; box = box.parentElement) {
+      const s = getComputedStyle(box)
+      if (s.clipPath !== 'none') break
+      const clips = s.overflowX !== 'visible'
+      // Shortened on purpose, with an ellipsis.
+      if (clips && (s.textOverflow === 'ellipsis' || s.webkitLineClamp !== 'none')) break
+      const b = box.getBoundingClientRect(), keeps = clips || box.matches('button, .btn, .key, .tag, .tile, .panel, .note-paper, .clay, section, body')
+      if (keeps && (r.left < b.left - 1 || r.right > b.right + 1)) { found.push(`${text.slice(0, 30)} in ${box.className || box.tagName}`); break }
+    }
+  }
+  return [...new Set(found)]
+})
+
+for (const lang of ['en', 'id'] as const) {
+  test(`nothing scrolls sideways or is cut off with the longest names, in ${lang}`, async ({ page, server }) => {
+    test.setTimeout(60_000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(l => localStorage.setItem('lang', l), lang)
+    const { publicId, userIds } = await seedFamily(server.pool)
+    const word = (n: number) => 'Kebersamaanselamanyadalamkasihsayang'.repeat(4).slice(0, n)
+    await server.pool.query('update family set name = $1', [word(60)])
+    await server.pool.query('update family_member set name = role::text || $1', [word(22)])
+    await server.pool.query('update family_value set preset_key = null, name = left(id::text, 4) || $1 where position = 0', [word(36)])
+    await server.pool.query('update mission set title = $1', [word(80)])
+    await server.pool.query('update mission_milestone set title = $1', [word(80)])
+    await server.pool.query('update family_vision set title = $1, statement = $2', [word(80), word(140)])
+    const look = async (where: string) => {
+      // One after the other, so that one run names everything there is to repair.
+      const view = await page.evaluate(() => { const v = document.getElementById('view')!; return Math.max(document.documentElement.scrollWidth - innerWidth, v.scrollWidth - v.clientWidth) })
+      expect.soft(view, `${where} scrolls sideways`).toBeLessThanOrEqual(0)
+      expect.soft(await cut(page), where).toEqual([])
+    }
+    const visit = async (path: string) => {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      await look(path)
+    }
+    for (const path of ['/gallery', `/f/${publicId}`, `/f/${publicId}?view=vision`, `/f/${publicId}?view=values`, '/nowhere', '/join/nothing']) await visit(path)
+    await signInAs(page, server, userIds.wife)
+    for (const [path, first] of [['/', '.br-hit'], ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard'], ['/gallery', '']]) {
+      await visit(path)
+      if (!first) continue
+      await page.locator(first).first().click()
+      await expect(details(page)).toBeVisible()
+      await look(`${path}, something selected`)
+    }
+  })
+}

@@ -6,6 +6,7 @@ import { durationShort } from '../../shared/years.ts'
 import { missionOf, useDesk } from '../lib/desk.tsx'
 import { useLang } from '../lib/lang.tsx'
 import { useMe } from '../lib/me.tsx'
+import { useSettle } from '../lib/motion.ts'
 import { useToggles } from '../lib/toggles.ts'
 import { Avatar } from './Avatar.tsx'
 import { useOwnSelected } from './Details.tsx'
@@ -56,6 +57,7 @@ export function VisionBoard({ family, draft = false, own, edit }: { family: Publ
   const drawn = useRef(draw)
   drawn.current = draw
   useLayoutEffect(draw)
+  useSettle(root, 'data-card', family.missions.map(m => m.id + m.column).join())
   useEffect(() => {
     const resized = new ResizeObserver(() => drawn.current())
     resized.observe(root.current!)
@@ -101,7 +103,7 @@ export function VisionBoard({ family, draft = false, own, edit }: { family: Publ
                   {here.map(m => {
                     const next = m.milestones.find(s => !s.done && s.title)
                     return (
-                      <li key={m.id}>
+                      <li key={m.id} data-card={m.id}>
                         <button className={`vb-m clay ${m.flag}`} data-tie={m.id} aria-pressed={m === chosen} onClick={() => (m === chosen ? clear(true) : select({ kind: 'mission', id: m.id }))}>
                           <b>{title(m)}</b>
                           <span className="vb-who">{(m.shared ? ['wife', 'husband'] as const : [m.by]).map(r => <Avatar key={r} role={r} label="" />)}</span>
