@@ -52,7 +52,7 @@ export function Header() {
               return <Avatar key={role} role={role} pending={!m} label={m?.name ?? roleLabel(role, t)} />
             })
             : !loading && !failed && (
-              <button className="btn sm" onClick={start.open}>
+              <button className="btn sm" onClick={() => start.open()}>
                 <span className="long">{t('Let’s start yours', 'Ayo mulai milik Anda')}</span>
                 <span className="short">{t('Start yours', 'Mulai')}</span>
               </button>

@@ -166,7 +166,8 @@ export function Timeline({ family, head, onMission }: { family: PublicFamily; he
     let width = sc.clientWidth
     const resized = new ResizeObserver(() => {
       // The height changes with every zoom, and reacting to that would stop a jump under way.
-      if (sc.clientWidth === width) return
+      // It also fires once more when the page has just been left.
+      if (!scroll.current || sc.clientWidth === width) return
       width = sc.clientWidth
       zoomRef.current(Math.max(zoom.current.target, fit()))
     })

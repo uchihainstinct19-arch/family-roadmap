@@ -65,7 +65,7 @@ test('examples keep the same ids in both languages', () => {
 
 test('examples are complete and point only at their own values', () => {
   const families = exampleFamilies(id)
-  assert.deepEqual(families.map(f => f.id), ['example-santoso', 'example-wijaya', 'example-hartono', 'example-siregar', 'example-tan'])
+  assert.deepEqual(families.map(f => f.id), ['example-santoso', 'example-wijaya', 'example-hartono', 'example-siregar', 'example-tan', 'example-lestari'])
   for (const f of families) {
     const known = new Set(f.values.map(v => v.id))
     for (const m of f.missions) assert.ok(m.valueIds.length && m.valueIds.every(v => known.has(v)), m.title)

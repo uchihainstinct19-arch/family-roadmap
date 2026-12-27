@@ -32,7 +32,7 @@ export function StartCta() {
   }, [pathname])
 
   return (
-    <button className={`start-cta ${place}`} onClick={start.open} tabIndex={place ? 0 : -1} aria-hidden={!place}>
+    <button className={`start-cta ${place}`} onClick={() => start.open()} tabIndex={place ? 0 : -1} aria-hidden={!place}>
       {t('Let’s start yours', 'Ayo mulai milik Anda')}<Icon name="arrow" size={16} />
     </button>
   )

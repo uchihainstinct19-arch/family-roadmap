@@ -159,7 +159,7 @@ test('hide from the gallery', async ({ page, browser, server }) => {
   await visitor.page.reload()
   await expect(visitor.page.getByRole('heading', { level: 1 })).toContainText('nothing here')
   await visitor.page.goto('/gallery')
-  await expect(visitor.page.locator('.gcard')).toHaveCount(5)
+  await expect(visitor.page.locator('.gcard')).toHaveCount(6)
   await visitor.close()
 
   await page.goto('/gallery')

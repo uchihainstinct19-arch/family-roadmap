@@ -568,6 +568,14 @@ a.tile:hover{background:#DFDBD0;transform:translateY(-1px)}
 .g-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px}
 .gcard{display:flex;flex-direction:column;gap:9px;text-align:left;background:var(--panel);border:1px solid var(--hair);border-radius:14px;padding:16px 18px 14px;cursor:pointer;min-width:0;transition:border-color .2s,transform .2s}
 .gcard:hover{border-color:var(--ink);transform:translateY(-2px)}
+.gcard-box{position:relative;display:grid;min-width:0}
+.gcard-box .fav{position:absolute;top:20px;right:20px}
+.fav{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:none;border:0;color:var(--ink-2);cursor:pointer;transition:color .2s}
+.fav:hover{color:#B23A48}.fav.on{color:#B23A48}.fav.on .icon{fill:currentColor}
+.sample-do{display:inline-flex;align-items:center;gap:4px;margin:-4px 0 -4px auto}.sample-do .fav{height:32px}
+@media(max-width:640px){.sample-bar>span:has(~.sample-do){order:1}}
+.g-filter{margin-bottom:18px}
+.g-wait{font-size:12px;color:var(--gold-ink)}
 .gcard.own{background:var(--blue-soft);border-color:var(--blue-line)}
 .g-thumb{display:grid;gap:6px;background:var(--paper);border:1px solid var(--hair);border-radius:8px;padding:18px 16px 10px;text-align:center;margin:-4px -6px 4px}
 .gcard.own .g-thumb{background:var(--field)}

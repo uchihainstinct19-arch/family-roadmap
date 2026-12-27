@@ -4,6 +4,7 @@ import { toCard } from '../shared/names.ts'
 import type { FamilyName, GalleryCard, PublicFamily, PublicMission, Role, Status } from '../shared/types.ts'
 import { tx } from './db.ts'
 import { isId } from './input.ts'
+import { copyInto } from './copy.ts'
 import { newInvitation } from './invitations.ts'
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
@@ -13,13 +14,14 @@ export const newPublicId = () => Array.from({ length: 10 }, () => ALPHABET[rando
 const firstYear = (now = new Date()) => now.getFullYear() + (now.getMonth() >= 9 ? 1 : 0)
 
 /** Starts a family, or returns the one this person already has. */
-export async function createFamily(pool: pg.Pool, userId: string, input: { name: string; role: Role }): Promise<{ publicId: string }> {
+export async function createFamily(pool: pg.Pool, userId: string, input: { name: string; role: Role }, source?: PublicFamily): Promise<{ publicId: string }> {
   try {
     return await tx(pool, async c => {
-      const publicId = newPublicId()
+      const publicId = newPublicId(), startingYear = firstYear()
       const { rows: [f] } = await c.query(
-        'insert into family (public_id, starting_year, created_by, created_name) values ($1, $2, $3, $4) returning id', [publicId, firstYear(), userId, input.name])
+        'insert into family (public_id, starting_year, created_by, created_name) values ($1, $2, $3, $4) returning id', [publicId, startingYear, userId, input.name])
       await c.query('insert into family_member (family_id, user_id, role, name) values ($1, $2, $3, $4)', [f.id, userId, input.role, input.name])
+      if (source) await copyInto(c, { id: f.id, startingYear }, userId, source)
       await newInvitation(c, f.id)
       return { publicId }
     })

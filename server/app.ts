@@ -10,6 +10,7 @@ import { toCard } from '../shared/names.ts'
 import { readMe } from './account.ts'
 import type { Auth } from './auth.ts'
 import type { Config } from './config.ts'
+import { readSource } from './copy.ts'
 import { createFamily, readFamily, readGallery, type Gallery } from './families.ts'
 import { familyRoutes } from './family-routes.ts'
 import { invalid, readBody, readName } from './input.ts'
@@ -86,6 +87,7 @@ export function createApp({ config, pool, auth, hub }: Deps) {
   })
 
   api.get('/config', c => c.json({
+    address: origin,
     showExamples: config.showExamples,
     google: Boolean(config.google),
     facebook: Boolean(config.facebook),
@@ -114,7 +116,12 @@ export function createApp({ config, pool, auth, hub }: Deps) {
     const name = readName(body.name)
     if (!name) return c.json(invalid('name'), 400)
     if (body.role !== 'wife' && body.role !== 'husband') return c.json(invalid('role'), 400)
-    const { publicId } = await createFamily(pool, c.get('userId'), { name, role: body.role })
+    let source
+    if (body.from !== undefined) {
+      source = await readSource(pool, body.from, c.get('userId'), body.language === 'id' ? 'id' : 'en', config.showExamples)
+      if (!source) return c.json({ error: 'source_gone' }, 404)
+    }
+    const { publicId } = await createFamily(pool, c.get('userId'), { name, role: body.role }, source ?? undefined)
     return c.json({ id: publicId }, 201)
   })
 

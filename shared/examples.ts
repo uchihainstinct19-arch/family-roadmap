@@ -7,7 +7,7 @@ type Row = [
   milestones: [after: number, title: string, done: boolean][], extra?: Partial<PublicMission>,
 ]
 type Example = {
-  id: string; name: string; who: [wife: string, husband: string]; since: number; horizon: number
+  id: string; name: string; who: [wife: string | null, husband: string | null]; since: number; horizon: number
   title: string; vision: string; rests: number[]; values: [presetKey: string, quadrant: Quadrant][]; missions: Row[]
 }
 
@@ -26,7 +26,7 @@ export function exampleFamilies(t: T): PublicFamily[] {
     const value = (i: number) => `${id}-v${i}`
     return {
       id, example: true, name: { auto: false, text: f.name }, startingYear: f.since,
-      members: { wife: { name: f.who[0] }, husband: { name: f.who[1] } },
+      members: { wife: member(f.who[0]), husband: member(f.who[1]) },
       vision: { title: f.title, statement: f.vision, horizonYear: f.horizon, valueIds: f.rests.map(value) },
       values: f.values.map(([presetKey, quadrant], i) => ({ id: value(i), presetKey, quadrant, name: PRESET_VALUES.find(p => p.key === presetKey)!.en })),
       missions: f.missions.map(([by, flag, title, at, years, values, category, outcome, milestones, extra], i): PublicMission => ({
@@ -36,10 +36,13 @@ export function exampleFamilies(t: T): PublicFamily[] {
         milestones: milestones.map(([after, title, done], j) => ({ id: `${id}-m${i}-s${j}`, title, after, done })),
         ...extra,
       })),
-      version: { number: 1, publishedAt: '2026-12-01T00:00:00.000Z' },
+      // A roadmap is published once both have confirmed it.
+      version: f.who.every(Boolean) ? { number: 1, publishedAt: '2026-12-01T00:00:00.000Z' } : null,
     }
   })
 }
+
+const member = (name: string | null) => (name ? { name } : null)
 
 function rows(t: T): Example[] {
   return [
@@ -140,6 +143,13 @@ function rows(t: T): Example[] {
         ['h', 'want', t('Give a tenth, every year', 'Menyisihkan sepersepuluh, setiap tahun'), 0, 20, [1,0], 'service', t('Giving comes first in the budget.', 'Berbagi menjadi pos pertama dalam anggaran.'),
           [[0, t('Set it up from the first salary', 'Memulainya sejak gaji pertama'), false]]],
       ],
+    },
+    {
+      id: 'lestari', name: t('The Lestari Family', 'Keluarga Lestari'), who: ['Ayu', null], since: 2027, horizon: 2052,
+      title: t('A door that stays open', 'Pintu yang selalu terbuka'),
+      vision: t('Build a calm home where everyone is heard, and where there is always room for one more at the table.', 'Membangun rumah yang teduh, tempat setiap orang didengar, dan selalu ada satu kursi lagi di meja makan.'), rests: [0, 1],
+      values: [['love', 'do'], ['togetherness', 'do'], ['health', 'plan'], ['generosity', 'plan']],
+      missions: [],
     },
   ]
 }

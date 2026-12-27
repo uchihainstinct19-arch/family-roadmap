@@ -5,7 +5,9 @@ import { api } from './api.ts'
 import { useLang } from './lang.tsx'
 import { forgetOthers } from './save.ts'
 
-export type AppConfig = { showExamples: boolean; google: boolean; facebook: boolean; email: boolean }
+export type AppConfig = {
+  /** Where this app lives. The server takes changes from pages at this address only. */
+  address: string; showExamples: boolean; google: boolean; facebook: boolean; email: boolean }
 type MeValue = {
   me: Me | null; config: AppConfig; loading: boolean; failed: boolean
   /** Reads who is here again. Gives null when nobody is, and throws when the server was not reached. */
@@ -20,7 +22,7 @@ type MeValue = {
 export const hasLogin = (c: AppConfig) => c.google || c.facebook || c.email
 
 const MeContext = createContext<MeValue | null>(null)
-const NO_CONFIG: AppConfig = { showExamples: false, google: false, facebook: false, email: false }
+const NO_CONFIG: AppConfig = { address: '', showExamples: false, google: false, facebook: false, email: false }
 
 export function MeProvider({ children }: { children: ReactNode }) {
   const { lang, setLang } = useLang()
@@ -39,6 +41,8 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const [{ me, stale }, config] = await Promise.all([read(), api<AppConfig>('/config')])
+      // Opened at another address of the same server: nothing could be saved there.
+      if (config.address && config.address !== location.origin) location.replace(config.address + location.pathname + location.search + location.hash)
       if (stale) return me
       if (me?.language) setLang(me.language)
       setState({ me, config, loading: false, failed: false })

@@ -199,7 +199,7 @@ test('sessions last a year', async () => {
 
 test('unconfigured logins are off', async () => {
   const r = await client(t).get('/api/config')
-  assert.deepEqual(await r.json(), { showExamples: true, google: false, facebook: false, email: true })
+  assert.deepEqual(await r.json(), { address: 'http://localhost:3300', showExamples: true, google: false, facebook: false, email: true })
 })
 
 test('using the app renews the sign-in cookie', async () => {

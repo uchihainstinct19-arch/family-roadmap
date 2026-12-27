@@ -4,14 +4,15 @@ import type { GalleryCard } from '../../shared/types.ts'
 import { roleLabel } from '../../shared/vocabulary.ts'
 import { useLang } from '../lib/lang.tsx'
 import { Avatar } from './Avatar.tsx'
+import { FavoriteButton } from './FavoriteButton.tsx'
 import { Icon } from './Icon.tsx'
 
-export function FamilyCard({ card, own }: { card: GalleryCard; own?: boolean }) {
+export function FamilyCard({ card, own, favorite, onFavorite }: { card: GalleryCard; own?: boolean; favorite?: boolean; onFavorite?(): void }) {
   const { t } = useLang()
   const span = Math.max(1, card.horizonYear - card.startingYear)
   const missions = card.missionEnds.length
   const { wife, husband } = card.members
-  return (
+  return <div className="gcard-box">
     <Link className={`gcard ${own ? 'own' : ''}`} to={own ? '/' : `/f/${card.id}`}>
       <span className="g-thumb">
         <span className="g-over">{t('Family roadmap', 'Peta jalan keluarga')}</span>
@@ -30,6 +31,7 @@ export function FamilyCard({ card, own }: { card: GalleryCard; own?: boolean }) 
         <span className="g-who">
           <b>{[wife, husband].flatMap(m => m?.name ?? []).join(' & ')}</b>
           {(own || card.example) && <span className="cap">{own ? t('Your family', 'Keluarga Anda') : t('Example family', 'Keluarga contoh')}</span>}
+          {!(wife && husband) && <span className="g-wait">{t('Waiting for the partner to join', 'Menunggu pasangan bergabung')}</span>}
         </span>
       </span>
       <span className="g-vision">{card.vision || t('No vision written yet.', 'Visi belum ditulis.')}</span>
@@ -42,5 +44,6 @@ export function FamilyCard({ card, own }: { card: GalleryCard; own?: boolean }) 
         <span>{own ? t('Open', 'Buka') : t('View roadmap', 'Lihat peta jalan')} <Icon name="arrow" size={14} /></span>
       </span>
     </Link>
-  )
+    {onFavorite && <FavoriteButton name={familyName(card.name, t)} on={Boolean(favorite)} onClick={onFavorite} />}
+  </div>
 }

@@ -6,7 +6,7 @@ test('a visitor lands on the gallery', async ({ page, server }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/gallery$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Family gallery' })).toBeVisible()
-  await expect(page.getByText('Example family', { exact: true })).toHaveCount(5)
+  await expect(page.getByText('Example family', { exact: true })).toHaveCount(6)
 
   const header = page.getByRole('banner')
   await expect(header.getByRole('button', { name: /start yours/i })).toBeVisible()
@@ -29,7 +29,7 @@ test('the language switch is remembered', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'id')
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Galeri keluarga' })).toBeVisible()
-  await expect(page.getByText('Keluarga contoh', { exact: true })).toHaveCount(5)
+  await expect(page.getByText('Keluarga contoh', { exact: true })).toHaveCount(6)
   await noSidewaysScroll(page)
 })
 
@@ -43,7 +43,7 @@ test('an Indonesian browser starts in Indonesian', async ({ browser, server }) =
 
 test('the floating button appears, then settles in the centre without covering a card', async ({ page }) => {
   await page.goto('/gallery')
-  await expect(page.getByText('Example family', { exact: true })).toHaveCount(5)
+  await expect(page.getByText('Example family', { exact: true })).toHaveCount(6)
   const button = page.locator('.start-cta')
   await expect(button).toHaveCSS('opacity', '0')
   await page.evaluate(() => scrollTo(0, 200))
@@ -74,7 +74,7 @@ test('more than one page of families can be opened', async ({ page, server }) =>
   await page.goto('/gallery')
   await expect(page.locator('.gcard')).toHaveCount(24)
   await page.getByRole('button', { name: 'Show more' }).click()
-  await expect(page.locator('.gcard')).toHaveCount(35)
+  await expect(page.locator('.gcard')).toHaveCount(36)
   await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0)
 })
 
@@ -84,7 +84,7 @@ test('a failed load says so and can be tried again', async ({ page }) => {
   await expect(page.getByText('The families could not be loaded.')).toBeVisible()
   await page.unroute('**/api/gallery*')
   await page.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.locator('.gcard')).toHaveCount(5)
+  await expect(page.locator('.gcard')).toHaveCount(6)
 })
 
 test('an unknown address explains itself', async ({ page }) => {

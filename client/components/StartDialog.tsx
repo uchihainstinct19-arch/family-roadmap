@@ -11,8 +11,10 @@ import { Avatar } from './Avatar.tsx'
 import { SignInOptions } from './SignInOptions.tsx'
 import { useToast } from './Toast.tsx'
 
+/** A family whose roadmap the new one starts with. */
+type Source = { id: string; name: string; missions: boolean }
 type StartValue = {
-  open(): void
+  open(copy?: Source): void
   /** Reads who is here after a login, and takes them where they belong. */
   arrive(): Promise<void>
 }
@@ -31,6 +33,7 @@ export function StartDialogProvider({ children }: { children: ReactNode }) {
   const [params, setParams] = useSearchParams()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  const [copy, setCopy] = useState<Source | null>(null)
 
   async function arrive() {
     try {
@@ -59,17 +62,17 @@ export function StartDialogProvider({ children }: { children: ReactNode }) {
       : t('That login did not work. Try again.', 'Login itu tidak berhasil. Coba lagi.'))
   }, [login])
 
-  const value = useMemo(() => ({ open: () => setOpen(true), arrive }), [refresh, navigate])
+  const value = useMemo<StartValue>(() => ({ open(copy) { setCopy(copy ?? null); setOpen(true) }, arrive }), [refresh, navigate])
   return (
     <StartContext value={value}>
       {children}
-      {open && <StartDialog onClose={() => setOpen(false)} />}
+      {open && <StartDialog copy={copy} forgetCopy={() => setCopy(null)} onClose={() => setOpen(false)} />}
     </StartContext>
   )
 }
 
-function StartDialog({ onClose }: { onClose(): void }) {
-  const { t } = useLang()
+function StartDialog({ copy, forgetCopy, onClose }: { copy: Source | null; forgetCopy(): void; onClose(): void }) {
+  const { t, lang } = useLang()
   const { me, config, refresh } = useMe()
   const { arrive } = useStartDialog()
   const navigate = useNavigate()
@@ -79,7 +82,7 @@ function StartDialog({ onClose }: { onClose(): void }) {
   const [role, setRole] = useState<Role>('wife')
   const [signingIn, setSigningIn] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<'name' | 'busy' | 'failed' | null>(null)
+  const [error, setError] = useState<'name' | 'busy' | 'gone' | 'failed' | null>(null)
   useEffect(() => { if (!dialog.current!.open) dialog.current!.showModal() }, [])
   const signedIn = me && !me.anonymous
 
@@ -99,13 +102,14 @@ function StartDialog({ onClose }: { onClose(): void }) {
         const { error } = await authClient.signIn.anonymous()
         if (error) throw error
       }
-      await api('/families', 'POST', { name, role })
+      await api('/families', 'POST', { name, role, ...(copy && { from: copy.id, language: lang }) })
       await refresh().catch(() => {}) // the family exists; the next page offers to try again
       onClose()
       navigate('/family')
     } catch (e) {
-      const nameRefused = e instanceof ApiError && e.field === 'name'
-      setError(nameRefused ? 'name' : (e as { status?: number }).status === 429 ? 'busy' : 'failed')
+      const nameRefused = e instanceof ApiError && e.field === 'name', gone = e instanceof ApiError && e.code === 'source_gone'
+      if (gone) forgetCopy()
+      setError(nameRefused ? 'name' : gone ? 'gone' : (e as { status?: number }).status === 429 ? 'busy' : 'failed')
       setBusy(false)
       if (nameRefused) field.current!.focus()
     }
@@ -122,6 +126,9 @@ function StartDialog({ onClose }: { onClose(): void }) {
       </> : <>
         <h2 id="start-title">{t('Start your family roadmap', 'Mulai peta jalan keluarga Anda')}</h2>
         {signedIn && <p>{t('There is no family on this login yet. Start one here.', 'Belum ada keluarga pada login ini. Mulai di sini.')}</p>}
+        {copy && <p>{copy.missions
+          ? t(`You start with the values, vision and missions of ${copy.name}, and change them as you like. The missions wait as your private drafts until the missions step opens.`, `Anda mulai dengan nilai, visi, dan misi ${copy.name}, lalu mengubahnya sesuka Anda. Misinya menunggu sebagai draf pribadi Anda sampai langkah misi dibuka.`)
+          : t(`You start with the values and vision of ${copy.name}, and change them as you like.`, `Anda mulai dengan nilai dan visi ${copy.name}, lalu mengubahnya sesuka Anda.`)}</p>}
         <form onSubmit={create} noValidate>
           <label className="field">
             <span>{t('Your name', 'Nama Anda')}</span>
@@ -144,6 +151,7 @@ function StartDialog({ onClose }: { onClose(): void }) {
           </fieldset>
           <p>{t('Your family appears in the gallery. You can hide it at any time.', 'Keluarga Anda tampil di galeri. Anda bisa menyembunyikannya kapan saja.')}</p>
           {error === 'busy' && <p className="warn-line" role="alert">{t('Too many families were started from this connection. Wait ten minutes, then try again.', 'Terlalu banyak keluarga dimulai dari koneksi ini. Tunggu sepuluh menit, lalu coba lagi.')}</p>}
+          {error === 'gone' && <p className="warn-line" role="alert">{t('That roadmap is no longer shown, so it cannot be copied. You can still start an empty one.', 'Peta jalan itu tidak ditampilkan lagi, jadi tidak bisa disalin. Anda tetap bisa memulai yang kosong.')}</p>}
           {error === 'failed' && <p className="warn-line" role="alert">{t('Your family could not be created. Check your connection and try again.', 'Keluarga Anda belum bisa dibuat. Periksa koneksi Anda dan coba lagi.')}</p>}
           <p className="btnrow">
             <button className="btn" disabled={busy}>{t('Create my family', 'Buat keluarga saya')}</button>

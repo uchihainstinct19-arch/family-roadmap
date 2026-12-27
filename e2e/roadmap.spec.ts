@@ -240,7 +240,7 @@ test('a family with nothing published', async ({ page, server }) => {
   const problems = watch(page, server.url)
   const { publicId } = await seedFamily(server.pool, { published: false, partner: false })
   await open(page, `/f/${publicId}`)
-  await expect(page.getByText('Roadmap in progress')).toBeVisible()
+  await expect(page.getByText('Waiting for the partner to join')).toBeVisible()
   await expect(page.getByText('Missions appear here once both partners confirm the roadmap.')).toBeVisible()
   for (const name of ['Must have', 'Want to have', 'Could have', 'Later']) await expect(branch(page, name)).toContainText('Nothing here yet')
   await expect(page.locator('.duo b')).toHaveText('Maya')

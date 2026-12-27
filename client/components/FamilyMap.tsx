@@ -35,7 +35,7 @@ export function FamilyMap({ family }: { family: PublicFamily }) {
             <Avatar role="husband" size="lg" pending={!husband} label={husband?.name ?? roleLabel('husband', t)} />
             <div>
               <b>{[wife, husband].flatMap(m => m?.name ?? []).join(' & ')}</b>
-              <span className="cap">{family.version ? `${t('Version', 'Versi')} ${family.version.number} · ${date(family.version.publishedAt)}` : t('Roadmap in progress', 'Peta jalan sedang disusun')}</span>
+              <span className="cap">{family.version ? `${t('Version', 'Versi')} ${family.version.number} · ${date(family.version.publishedAt)}` : wife && husband ? t('Roadmap in progress', 'Peta jalan sedang disusun') : t('Waiting for the partner to join', 'Menunggu pasangan bergabung')}</span>
             </div>
           </div>
           <div className="tiles">
