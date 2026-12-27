@@ -1,0 +1,43 @@
+/** Works out of the box on a computer. Refused on any https address. */
+export const LOCAL_SECRET = 'local-development-secret-not-for-production'
+
+type Keys = { clientId: string; clientSecret: string }
+export type Config = {
+  databaseUrl: string
+  authSecret: string
+  baseUrl: string
+  port: number
+  google?: Keys
+  facebook?: Keys
+  resend?: { apiKey: string; from: string }
+  mailLogCodes: boolean
+  showExamples: boolean
+  onRailway: boolean
+}
+
+const keys = (clientId?: string, clientSecret?: string): Keys | undefined =>
+  clientId && clientSecret ? { clientId, clientSecret } : undefined
+
+export function readConfig(env: NodeJS.ProcessEnv): Config {
+  const missing = ['DATABASE_URL', 'BETTER_AUTH_SECRET', 'BETTER_AUTH_URL'].filter(k => !env[k])
+  if (missing.length) throw new Error(`Set these environment variables: ${missing.join(', ')}`)
+
+  const baseUrl = env.BETTER_AUTH_URL!.replace(/\/+$/, '')
+  const mailLogCodes = env.MAIL_LOG_CODES === 'true'
+  if (new URL(baseUrl).protocol === 'https:') {
+    if (env.BETTER_AUTH_SECRET === LOCAL_SECRET) throw new Error('BETTER_AUTH_SECRET is still the local default. Set your own.')
+    if (mailLogCodes) throw new Error('MAIL_LOG_CODES prints login codes to the log. Turn it off on a public address.')
+  }
+  return {
+    databaseUrl: env.DATABASE_URL!,
+    authSecret: env.BETTER_AUTH_SECRET!,
+    baseUrl,
+    port: Number(env.PORT) || 3300,
+    google: keys(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
+    facebook: keys(env.FACEBOOK_CLIENT_ID, env.FACEBOOK_CLIENT_SECRET),
+    resend: env.RESEND_API_KEY && env.MAIL_FROM ? { apiKey: env.RESEND_API_KEY, from: env.MAIL_FROM } : undefined,
+    mailLogCodes,
+    showExamples: env.SHOW_EXAMPLES !== 'false',
+    onRailway: Boolean(env.RAILWAY_ENVIRONMENT_ID),
+  }
+}

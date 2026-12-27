@@ -203,7 +203,7 @@ If the person leaving is alone, the family is deleted.
 
 ## Docker and Railway
 
-**On any computer:** `docker compose up --build` starts the app and Postgres. The app is at `http://localhost:3100` (3000 to 3002 and 3010 are already taken on the owner's Mac). Data lives in a named volume. Postgres is reachable only from the same computer.
+**On any computer:** `docker compose up --build` starts the app and Postgres. The app is at `http://localhost:3300` (3000 to 3002, 3010 and 3100 are already taken on the owner's Mac). Data lives in a named volume. Postgres is reachable only from the same computer.
 
 **On Railway.** Railway does not run Compose files; each Compose service becomes a Railway service. So the project is shaped to need only two:
 

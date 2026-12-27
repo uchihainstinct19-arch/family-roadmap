@@ -22,7 +22,7 @@
 - No ORM, Tailwind, Framer Motion or state library.
 - TypeScript runs directly in Node: imports end in `.ts`, no enums or parameter properties.
 - All SQL uses parameters.
-- Local ports: app 3100, Postgres 5433 on 127.0.0.1 only.
+- Local ports: app 3300, Postgres 5435 on 127.0.0.1 only.
 
 ## Review Focus
 
@@ -116,7 +116,7 @@ test('examples show unless turned off', () => {
 
 - [ ] **Step 3: Run it, see it fail, implement `readConfig`, see it pass**
 
-Run: `node --test server/test/config.test.ts`. Default `PORT` is 3100. `onRailway` is true when `RAILWAY_ENVIRONMENT_ID` is set.
+Run: `node --test server/test/config.test.ts`. Default `PORT` is 3300. `onRailway` is true when `RAILWAY_ENVIRONMENT_ID` is set.
 
 - [ ] **Step 4: Write `001_core.sql`**
 
@@ -226,7 +226,7 @@ Create a stand-in `"user"(id text primary key)` table, since Better Auth arrives
 
 - [ ] **Step 6: Implement `db.ts`, see the tests pass**
 
-`migrate` holds `pg_advisory_lock(727001)` on its own client, runs each unapplied file in name order inside a transaction, and records it in `schema_migration(name)`. The test helper creates `roadmap_test` on `TEST_DATABASE_URL` (default `postgres://roadmap:roadmap@127.0.0.1:5433/roadmap_test`) and drops its `public` schema first.
+`migrate` holds `pg_advisory_lock(727001)` on its own client, runs each unapplied file in name order inside a transaction, and records it in `schema_migration(name)`. The test helper creates `roadmap_test` on `TEST_DATABASE_URL` (default `postgres://roadmap:roadmap@127.0.0.1:5435/roadmap_test`) and drops its `public` schema first.
 
 Run: `npm run db && npm test`. Expected: all pass.
 
@@ -237,12 +237,12 @@ Run: `npm run db && npm test`. Expected: all pass.
 - [ ] **Step 8: Add the Docker and Railway files**
 
 - `Dockerfile`: `node:26-alpine`; the build stage runs `npm ci` and `npm run build`; the final stage installs with `--omit=dev`, copies `server`, `shared` and `client/dist`, runs as `node`, and starts `node server/index.ts` directly so it receives `SIGTERM`.
-- `docker-compose.yml`: `db` (`postgres:17-alpine`, volume `db-data`, `pg_isready` health check, port `127.0.0.1:5433:5432`) and `app` (built here, port `3100:3100`, waits for a healthy `db`). Defaults: `BETTER_AUTH_URL=http://localhost:3100`, `BETTER_AUTH_SECRET` set to `LOCAL_SECRET`, `MAIL_LOG_CODES=true`. Optional keys pass through from `.env`.
+- `docker-compose.yml`: `db` (`postgres:17-alpine`, volume `db-data`, `pg_isready` health check, port `127.0.0.1:5435:5432`) and `app` (built here, port `3300:3300`, waits for a healthy `db`). Defaults: `BETTER_AUTH_URL=http://localhost:3300`, `BETTER_AUTH_SECRET` set to `LOCAL_SECRET`, `MAIL_LOG_CODES=true`. Optional keys pass through from `.env`.
 - `railway.json`: builder `DOCKERFILE`, `healthcheckPath` `/health`, `numReplicas` 1.
 
 - [ ] **Step 9: Check it in Docker**
 
-Run: `docker compose up --build -d --wait && curl -s localhost:3100/health`
+Run: `docker compose up --build -d --wait && curl -s localhost:3300/health`
 Expected: `{"ok":true}`
 
 - [ ] **Step 10: Commit** — `feat: running skeleton with database, Docker and Railway files`
@@ -462,7 +462,7 @@ A strict policy through Hono's `secureHeaders`: `default-src 'self'; img-src 'se
 
 - [ ] **Step 1: Configure Vite and Playwright**
 
-Vite proxies `/api` to 3100 and builds to `client/dist`. Playwright starts the built app on port 3200 against its own `roadmap_e2e` database, sending output to `test-results/server.log` so tests can read login codes. Projects: desktop 1280×800, tablet 820×1180, phone 390×844.
+Vite proxies `/api` to 3300 and builds to `client/dist`. Playwright starts the built app on port 3310 against its own `roadmap_e2e` database, sending output to `test-results/server.log` so tests can read login codes. Projects: desktop 1280×800, tablet 820×1180, phone 390×844.
 
 - [ ] **Step 2: Write the failing browser test**
 
@@ -625,8 +625,8 @@ Three parts: run it (`docker compose up --build`), develop it (`npm run db`, `de
 
 1. Create a project and add Railway's PostgreSQL.
 2. Add a service from the GitHub repository.
-3. Set `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `BETTER_AUTH_SECRET` from `openssl rand -base64 32`, and `PORT=3100`.
-4. Generate a domain for port 3100, set `BETTER_AUTH_URL` to it with `https://`, and redeploy.
+3. Set `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `BETTER_AUTH_SECRET` from `openssl rand -base64 32`, and `PORT=3300`.
+4. Generate a domain for port 3300, set `BETTER_AUTH_URL` to it with `https://`, and redeploy.
 5. Optional: `RESEND_API_KEY` and `MAIL_FROM`; the Google and Facebook keys, with callbacks `<address>/api/auth/callback/google` and `/facebook`.
 
 State that Railway does not read `docker-compose.yml`, that the app must stay at one replica, and that without step 5 nobody can recover a lost browser.
@@ -638,7 +638,7 @@ Expected: no type errors, all tests pass. Do not add `-v`: it would delete the l
 
 - [ ] **Step 3: Check the real container**
 
-Run: `docker compose up --build -d --wait`, then register a family at `http://localhost:3100`, run `docker compose restart app`, and reload. Expected: still signed in, family still there, and `docker compose exec app id -u` is not 0.
+Run: `docker compose up --build -d --wait`, then register a family at `http://localhost:3300`, run `docker compose restart app`, and reload. Expected: still signed in, family still there, and `docker compose exec app id -u` is not 0.
 
 - [ ] **Step 4: Compare with the prototype**
 

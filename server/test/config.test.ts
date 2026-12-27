@@ -1,0 +1,29 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { LOCAL_SECRET, readConfig } from '../config.ts'
+
+const ok = { DATABASE_URL: 'postgres://x', BETTER_AUTH_SECRET: 's'.repeat(32), BETTER_AUTH_URL: 'https://a.example' }
+
+test('names every missing required variable', () => {
+  assert.throws(() => readConfig({}), /DATABASE_URL.*BETTER_AUTH_SECRET.*BETTER_AUTH_URL/s)
+})
+
+test('refuses the local secret and logged codes on an https address', () => {
+  assert.throws(() => readConfig({ ...ok, BETTER_AUTH_SECRET: LOCAL_SECRET }), /BETTER_AUTH_SECRET/)
+  assert.throws(() => readConfig({ ...ok, MAIL_LOG_CODES: 'true' }), /MAIL_LOG_CODES/)
+})
+
+test('allows both on a local address', () => {
+  const c = readConfig({ ...ok, BETTER_AUTH_URL: 'http://localhost:3300', BETTER_AUTH_SECRET: LOCAL_SECRET, MAIL_LOG_CODES: 'true' })
+  assert.equal(c.mailLogCodes, true)
+})
+
+test('a provider needs both of its keys', () => {
+  assert.equal(readConfig({ ...ok, GOOGLE_CLIENT_ID: 'a' }).google, undefined)
+  assert.deepEqual(readConfig({ ...ok, GOOGLE_CLIENT_ID: 'a', GOOGLE_CLIENT_SECRET: 'b' }).google, { clientId: 'a', clientSecret: 'b' })
+})
+
+test('examples show unless turned off', () => {
+  assert.equal(readConfig(ok).showExamples, true)
+  assert.equal(readConfig({ ...ok, SHOW_EXAMPLES: 'false' }).showExamples, false)
+})
