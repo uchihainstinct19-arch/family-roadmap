@@ -80,9 +80,9 @@ export async function publicView(pool: pg.Pool, familyIds: string[]): Promise<Pu
       // The last version both partners confirmed. Only ticks and status are newer than that.
       missions: ((version?.snapshot ?? []) as PublicMission[]).map(m => ({
         id: m.id, by: m.by, shared: m.shared, title: m.title, description: m.description, category: m.category,
-        flag: m.flag, must: m.must, want: m.want, can: m.can, startYear: m.startYear, years: m.years,
+        flag: m.flag, must: m.must, want: m.want, can: m.can, startYear: m.startYear, startMonth: m.startMonth ?? null, years: m.years,
         status: status.get(m.id) ?? m.status, column: m.column, valueIds: m.valueIds.filter(v => known.has(v)), outcome: m.outcome,
-        milestones: m.milestones.map(s => ({ id: s.id, title: s.title, after: s.after, done: done.get(s.id) ?? s.done })),
+        milestones: m.milestones.map(s => ({ id: s.id, title: s.title, after: s.after, month: s.month ?? null, done: done.get(s.id) ?? s.done })),
       })),
       version: version ? { number: version.number, publishedAt: version.published_at.toISOString() } : null,
     }]

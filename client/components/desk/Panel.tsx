@@ -11,7 +11,7 @@ import { useScreen } from '../../lib/screen.ts'
  */
 export function Panel({ label, open, wide, children }: { label: string; open: boolean; wide?: boolean; children: ReactNode }) {
   const { t } = useLang()
-  const { clear, selection } = useDesk()
+  const { clear, selection, filled } = useDesk()
   const screen = useScreen(), over = screen !== 'desktop'
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -23,7 +23,7 @@ export function Panel({ label, open, wide, children }: { label: string; open: bo
   if (over && !open) return null
   return <>
     {over && <div className="scrim" onClick={() => clear(true)} />}
-    <div ref={box} data-panel="" data-open={open || undefined} className={`side slab ${wide ? 'wide' : ''}`} tabIndex={-1} aria-label={label} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined}>
+    <div ref={box} data-panel="" hidden={!open && !filled} data-open={open || undefined} className={`side slab ${wide ? 'wide' : ''}`} tabIndex={-1} aria-label={label} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined}>
       {open && <button className="ic x" onClick={() => clear()} aria-label={t('Close', 'Tutup')}>×</button>}
       {children}
     </div>

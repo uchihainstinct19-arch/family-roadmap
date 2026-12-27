@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exampleFamilies } from './examples.ts'
-import { axisYears, buildTimeline, fitZoom, PAD } from './timeline.ts'
+import { axisMonths, axisYears, buildTimeline, fitZoom, PAD } from './timeline.ts'
 import type { PublicFamily, PublicMission } from './types.ts'
+import { monthAt } from './years.ts'
 
 const examples = exampleFamilies(en => en)
 const mission = (over: Partial<PublicMission>): PublicMission => ({ ...examples[0].missions[0], milestones: [], ...over })
@@ -63,4 +64,18 @@ test('the years written above the line keep apart', () => {
     assert.equal(years[0], 2024)
     for (const [i, y] of years.slice(1).entries()) assert.ok((y - years[i]) * px >= 48, `${years[i]} and ${y} at ${px}`)
   }
+})
+
+test('close up, each year is split into its months', () => {
+  const d = buildTimeline(family([]))
+  assert.deepEqual(axisMonths(d, 250), [])
+  const months = axisMonths(d, 480)
+  assert.equal(months.length, (d.end - d.start) * 12)
+  assert.deepEqual(months.slice(0, 2), [{ year: 2026, month: 1 }, { year: 2026, month: 2 }])
+})
+
+test('a month moves something within its year, and none leaves it at the start', () => {
+  assert.equal(monthAt(2027, 7), 2027.5)
+  assert.equal(monthAt(2027, null), 2027)
+  assert.equal(monthAt(2027), 2027)
 })

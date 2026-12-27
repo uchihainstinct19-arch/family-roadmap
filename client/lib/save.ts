@@ -31,7 +31,8 @@ const forgetIfDone = (f: Field) => { if (!f.mounted && !f.dirty && !f.busy && !f
 async function send(f: Field): Promise<void> {
   f.dirty = f.held = false
   f.busy = true
-  tell(f, 'saving')
+  // A field that could not be saved keeps saying so while it tries again: a note that comes and goes moves what is being pressed.
+  if (f.state !== 'failed') tell(f, 'saving')
   try {
     f.fresh = await f.save(f.text)
     f.busy = f.stuck = false

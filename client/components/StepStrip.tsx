@@ -11,18 +11,18 @@ const stepName = (id: StepId, t: T) => ({
   review: t('Priority review', 'Tinjauan prioritas'), plan: t('Yearly roadmap', 'Peta jalan tahunan'),
 })[id]
 
-/** The guided steps as a small timeline, with the page one is on. */
-export function StepStrip({ current }: { current: StepId }) {
+/** The guided steps as a small timeline, with the page one is on, if it is one of them. */
+export function StepStrip({ current }: { current?: StepId }) {
   const { t } = useLang()
-  const family = useFamily()
+  const family = useFamily(), states = stepStates(family), seen = current ?? states.findLast(s => s.state === 'open')?.id
   const here = useRef<HTMLElement>(null)
   useEffect(() => {
     const strip = here.current?.closest('nav')
     if (strip) strip.scrollLeft = Math.max(0, here.current!.offsetLeft - 24)
-  }, [current])
+  }, [seen])
   return (
     <nav className="steps" aria-label={t('Steps', 'Langkah')}>
-      {stepStates(family).map(({ id, state }, i) => {
+      {states.map(({ id, state }, i) => {
         const what = <>
           <i /><span>0{i + 1}</span>
           <b>{stepName(id, t)}{id === 'vision' && <> <em>{t('optional', 'opsional')}</em></>}</b>
@@ -30,10 +30,10 @@ export function StepStrip({ current }: { current: StepId }) {
         </>
         const look = `step ${state} ${id === current ? 'cur' : ''}`
         return state === 'locked'
-          ? <span key={id} className={look} ref={id === current ? here : undefined} aria-current={id === current ? 'step' : undefined}>{what}</span>
-          : <Link key={id} className={look} to={`/${id}`} ref={id === current ? here as React.RefObject<HTMLAnchorElement> : undefined} aria-current={id === current ? 'step' : undefined}>{what}</Link>
+          ? <span key={id} className={look} ref={id === seen ? here : undefined} aria-current={id === current ? 'step' : undefined}>{what}</span>
+          : <Link key={id} className={look} to={`/${id}`} ref={id === seen ? here as React.RefObject<HTMLAnchorElement> : undefined} aria-current={id === current ? 'step' : undefined}>{what}</Link>
       })}
-      <Link className={`step goal ${family.version ? 'done' : ''}`} to="/"><i /><span aria-hidden="true">∞</span><b>{t('Our family timeline', 'Linimasa keluarga')}</b></Link>
+      <Link className={`step goal ${family.version ? 'done' : ''}`} to="/journey"><i /><span aria-hidden="true">∞</span><b>{t('Our family timeline', 'Linimasa keluarga')}</b></Link>
     </nav>
   )
 }

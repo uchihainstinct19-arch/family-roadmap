@@ -25,8 +25,8 @@ test('only the allowed fields leave the server', async () => {
   assert.deepEqual([...new Set(paths(JSON.parse(body)))].sort(), [
     'example', 'id', 'members.husband.name', 'members.wife.name',
     'missions[].by', 'missions[].can', 'missions[].category', 'missions[].column', 'missions[].description', 'missions[].flag',
-    'missions[].id', 'missions[].milestones[].after', 'missions[].milestones[].done', 'missions[].milestones[].id', 'missions[].milestones[].title',
-    'missions[].must', 'missions[].outcome', 'missions[].shared', 'missions[].startYear', 'missions[].status', 'missions[].title',
+    'missions[].id', 'missions[].milestones[].after', 'missions[].milestones[].done', 'missions[].milestones[].id', 'missions[].milestones[].month', 'missions[].milestones[].title',
+    'missions[].must', 'missions[].outcome', 'missions[].shared', 'missions[].startMonth', 'missions[].startYear', 'missions[].status', 'missions[].title',
     'missions[].valueIds[]', 'missions[].want', 'missions[].years',
     'name.auto', 'name.text', 'startingYear',
     'values[].id', 'values[].name', 'values[].presetKey', 'values[].quadrant',

@@ -11,6 +11,7 @@ import { adoptMission } from './own.ts'
 const gone = { error: 'not_found' }
 type Env = { Variables: { userId: string; writer: Writer; tellBoth: boolean } }
 
+const month = (v: unknown) => (v === null ? null : readWhole(v, 1, 12) ?? undefined)
 const weight = (v: unknown) => readWhole(v, 0, 10) ?? undefined
 const MISSION: Readers<MissionPatch> = {
   title: v => readText(v, 80) ?? undefined,
@@ -18,6 +19,7 @@ const MISSION: Readers<MissionPatch> = {
   outcome: v => readText(v, 300) ?? undefined,
   category: v => CATEGORIES.find(c => c.key === v)?.key,
   startYear: v => readWhole(v, 1950, 2150) ?? undefined,
+  startMonth: month,
   years: v => readWhole(v, 0, 80) ?? undefined,
   flag: v => FLAGS.find(f => f === v),
   must: weight, want: weight, can: weight,
@@ -27,6 +29,7 @@ const MISSION: Readers<MissionPatch> = {
 const MILESTONE: Readers<MilestonePatch> = {
   title: v => readText(v, 80) ?? undefined,
   after: v => readWhole(v, 0, 80) ?? undefined,
+  month,
   done: v => (typeof v === 'boolean' ? v : undefined),
 }
 

@@ -20,11 +20,22 @@ export function deskFamily(f: MemberFamily): { family: PublicFamily; draft: bool
   }
 }
 
-/** What this member can do next: the invitation still to send, and the next open step. */
+/** Each one's missions as they are written now. */
+export const writtenBy = ({ role, written: { mine, partner } }: Pick<MemberFamily, 'role' | 'written'>): Record<Role, WrittenMission[]> =>
+  role === 'wife' ? { wife: mine, husband: partner ?? [] } : { wife: partner ?? [], husband: mine }
+
+export type BoardMission = WrittenMission & { by: Role }
+/** The missions of both in the order they decided on. */
+export const boardOf = (f: Pick<MemberFamily, 'role' | 'written'>): BoardMission[] =>
+  (['wife', 'husband'] as const).flatMap(by => writtenBy(f)[by].map(m => ({ ...m, by }))).sort((a, b) => a.position - b.position)
+
+/** What this member can do next: the invitation still to send, and the next open step, with a vision still unwritten after it. */
 export function waitingFor(f: MemberFamily): ('invite' | StepId)[] {
   const alone = !f.members[otherRole(f.role)] && f.invitation?.status !== 'pending'
-  const next = stepStates(f).find(s => s.state === 'open')
-  return [...(alone ? ['invite' as const] : []), ...(next ? [next.id] : [])]
+  const open = stepStates(f).filter(s => s.state === 'open').map(s => s.id)
+  // The vision is optional: once one's own missions are submitted, it no longer stands before what the two do together.
+  const next = open[0] === 'vision' && open.length > 1 && open[1] !== 'missions' ? [open[1], open[0]] : open.slice(0, 1)
+  return [...(alone ? ['invite' as const] : []), ...next]
 }
 
 /** The next three milestones from this year on. */

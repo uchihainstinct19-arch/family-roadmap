@@ -34,7 +34,9 @@ export function buildTimeline(f: PublicFamily): TimelineData {
 
 /** Pixels before the first year. */
 export const PAD = 56
-export const MAX_PX_PER_YEAR = 320
+/** Close enough to give every month room. */
+export const MAX_PX_PER_YEAR = 1080
+export const MONTHS_FROM = 260
 /** Room kept after the last year. */
 const TAIL = 40
 
@@ -47,3 +49,7 @@ export function axisYears(d: TimelineData, pxPerYear: number): number[] {
   const round = Array.from({ length: d.end - d.start }, (_, i) => d.start + 1 + i).filter(y => y % step === 0 && (y - d.start) * pxPerYear >= 48)
   return [d.start, ...round]
 }
+
+/** The months written above the line, once there is room for their names. */
+export const axisMonths = (d: TimelineData, pxPerYear: number): { year: number; month: number }[] =>
+  pxPerYear < MONTHS_FROM ? [] : Array.from({ length: (d.end - d.start) * 12 }, (_, i) => ({ year: d.start + Math.floor(i / 12), month: (i % 12) + 1 }))

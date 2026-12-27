@@ -66,9 +66,9 @@ test('the rings have the colors of their flags', async ({ page, server }) => {
     const bytes = Uint8Array.from(atob(picture), c => c.charCodeAt(0)), image = await createImageBitmap(new Blob([bytes]))
     const c = new OffscreenCanvas(image.width, image.height).getContext('2d')!
     c.drawImage(image, 0, 0)
-    const style = getComputedStyle(document.documentElement)
-    return ['--terracotta', '--lavender', '--sage'].map((name, i) => {
-      const hex = style.getPropertyValue(name).trim(), want = [1, 3, 5].map(n => parseInt(hex.slice(n, n + 2), 16)), spot = c.getImageData(places[i][0] - 10, places[i][1] - 10, 20, 20).data
+    return ['--must', '--want', '--can'].map((name, i) => {
+      document.body.style.color = `var(${name})`
+      const want = getComputedStyle(document.body).color.match(/\d+/g)!.map(Number), spot = c.getImageData(places[i][0] - 10, places[i][1] - 10, 20, 20).data
       return Math.min(...Array.from({ length: spot.length / 4 }, (_, p) => Math.max(...want.map((v, n) => Math.abs(v - spot[p * 4 + n])))))
     })
   }, [picture, places] as const)

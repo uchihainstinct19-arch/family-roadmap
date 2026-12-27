@@ -35,7 +35,7 @@ test('register with a name and a role', async ({ page, browser, server }) => {
   await expect(startButton(page)).toHaveCount(0)
   await expect(page.locator('.start-cta')).toHaveCount(0)
   const menu = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true })
-  for (const name of ['Journey', 'Vision', 'Values', 'Family']) await expect(menu.getByRole('link', { name })).toBeVisible()
+  for (const name of ['Dashboard', 'Journey', 'Missions', 'Family']) await expect(menu.getByRole('link', { name })).toBeVisible()
   await noSidewaysScroll(page)
 
   const visitor = await other(browser, server)
@@ -101,7 +101,7 @@ test('keep your roadmap, then come back in a new browser', async ({ page, browse
   await dialog(again.page).getByRole('button', { name: 'I already have one' }).click()
   await enterEmail(again.page, server, 'ana.keeps@example.com', dialog(again.page))
   await expect(again.page).toHaveURL(`${server.url}/`)
-  await expect(again.page.getByRole('heading', { level: 1, name: 'The Ana Family' })).toBeVisible()
+  await expect(again.page.locator('.home-family')).toContainText('The Ana Family')
   await again.close()
 })
 
@@ -139,7 +139,7 @@ test('signing in to a login that already has a family', async ({ page, server })
   await expect(page).toHaveURL(/\/other-start$/)
   await expect(page.locator('main')).toContainText('The Ana Family')
   await page.getByRole('button', { name: 'Keep it for now' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'The Santoso Family' })).toBeVisible()
+  await expect(page.locator('.home-family')).toContainText('The Santoso Family')
   await page.goto('/family')
   await page.locator('main').getByRole('link', { name: 'The Ana Family' }).click()
   await page.getByRole('button', { name: 'Remove it' }).click()
@@ -209,7 +209,7 @@ test('a server that cannot be reached does not look like a lost family', async (
   await expect(page.getByRole('button', { name: /start yours/i })).toHaveCount(0)
   await page.unroute('**/api/me')
   await page.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'The Ana Family' })).toBeVisible()
+  await expect(page.locator('.home-family')).toContainText('The Ana Family')
 })
 
 test('a family created just before the connection dropped is found again', async ({ page, server }) => {
@@ -241,7 +241,7 @@ test('signing in when the next answer is lost', async ({ page, server }) => {
   await expect(page.getByRole('alert')).toContainText('could not be loaded')
   await page.unroute('**/api/me')
   await page.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'The Santoso Family' })).toBeVisible()
+  await expect(page.locator('.home-family')).toContainText('The Santoso Family')
 })
 
 test('failed mail and too many tries say what happened', async ({ page }) => {
@@ -273,7 +273,7 @@ test('coming back from Google or Facebook', async ({ page, server }) => {
   const { userIds } = await seedFamily(server.pool)
   await signInAs(page, server, userIds.husband)
   await page.goto('/gallery?login=done')
-  await expect(page.getByRole('heading', { level: 1, name: 'The Santoso Family' })).toBeVisible()
+  await expect(page.locator('.home-family')).toContainText('The Santoso Family')
 })
 
 test('the warning stays when there is no login to attach', async ({ page }) => {

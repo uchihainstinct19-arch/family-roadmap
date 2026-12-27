@@ -126,7 +126,7 @@ test('steps show what is done, open and locked', async ({ page, server }) => {
   await expect(steps.getByRole('link', { name: /Family vision/ })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Continue' })).toBeVisible()
   await steps.getByRole('link', { name: /Our family timeline/ }).click()
-  await expect(page).toHaveURL(`${server.url}/`)
+  await expect(page).toHaveURL(`${server.url}/journey`)
 })
 
 test('Step 01 fits in Indonesian too', async ({ page, server }) => {

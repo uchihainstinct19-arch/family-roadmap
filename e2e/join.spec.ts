@@ -184,9 +184,8 @@ test('the bell counts, reads in the reader’s language, and closes', async ({ p
   await page.goto('/')
   await bell(page).click()
   await expect(page.getByText('Nothing new. You are told here when your partner joins, submits or confirms.')).toBeVisible()
-  const box = (await panel(page).boundingBox())!
-  expect(box.x).toBeGreaterThanOrEqual(0)
-  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  // It slides in.
+  await expect.poll(async () => { const b = (await panel(page).boundingBox())!; return b.x >= 0 && b.x + b.width <= page.viewportSize()!.width }).toBe(true)
   await page.keyboard.press('Escape')
   await expect(bell(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(bell(page)).toBeFocused()

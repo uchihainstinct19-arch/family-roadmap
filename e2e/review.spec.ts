@@ -28,7 +28,7 @@ async function shownBehind(page: Page) {
     return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)]
   }, png)
 }
-const INK = [41, 39, 34]
+const INK = [34, 34, 34]
 
 test('a number that does not fit is not left out of a submission without a word', async ({ page, server }) => {
   await withMission(page, server)

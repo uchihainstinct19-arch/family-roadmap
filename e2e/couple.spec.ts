@@ -118,7 +118,7 @@ for (const lang of ['en', 'id'] as const) {
       await expect(ana.getByRole('heading', { level: 1 }).first()).toBeVisible()
       await noSidewaysScroll(ana)
     }
-    await dock(ana).getByRole('link').first().click()
+    await ana.goto('/journey')
     await ana.locator('.br-hit').filter({ hasText: 'See the sea' }).click()
     await expect(details(ana).getByRole('heading', { name: 'See the sea' })).toBeVisible()
     await ana.keyboard.press('Escape')

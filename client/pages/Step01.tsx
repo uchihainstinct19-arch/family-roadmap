@@ -37,11 +37,14 @@ export function Step01() {
         {t('Every journey starts with a shared vision. Begin with who you are, then what you value.', 'Setiap perjalanan dimulai dari visi bersama. Mulailah dari siapa Anda, lalu apa yang Anda junjung.')}
       </PageHead>
       <div className="cols">
-        <div className="col panel">
-          <h2 className="sec">{t('Who is in this family?', 'Siapa anggota keluarga ini?')}</h2>
-          <PeopleFields />
-          <h2 className="sec">{t('Invite your partner', 'Undang pasangan Anda')}</h2>
-          <InviteBlock />
+        <div className="col">
+          <div className="panel">
+            <h2 className="sec">{t('Who is in this family?', 'Siapa anggota keluarga ini?')}</h2>
+            <PeopleFields />
+            <h2 className="sec">{t('Invite your partner', 'Undang pasangan Anda')}</h2>
+            <InviteBlock />
+          </div>
+          <KeepPanel />
         </div>
         <div className="col panel">
           <h2 className="sec">{t('Your family', 'Keluarga Anda')}</h2>
@@ -60,7 +63,6 @@ export function Step01() {
             {t('The gallery shows the family name, first names, vision, values and published missions. Drafts, notes and discussions are never shown.', 'Galeri menampilkan nama keluarga, nama depan, visi, nilai, dan misi yang sudah terbit. Draf, catatan, dan diskusi tidak pernah ditampilkan.')}
           </p>
         </div>
-        <KeepPanel />
       </div>
       <div className="panel own-values-link">
         <h2 className="sec">{t('Family values', 'Nilai keluarga')}</h2>

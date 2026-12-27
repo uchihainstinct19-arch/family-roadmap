@@ -13,7 +13,7 @@ export function FamilyCard({ card, own, favorite, onFavorite }: { card: GalleryC
   const missions = card.missionEnds.length
   const { wife, husband } = card.members
   return <div className="gcard-box">
-    <Link className={`gcard ${own ? 'own' : ''}`} to={own ? '/' : `/f/${card.id}`}>
+    <Link className={`gcard ${own ? 'own' : ''}`} to={own ? '/journey' : `/f/${card.id}`}>
       <span className="g-thumb">
         <span className="g-over">{t('Family roadmap', 'Peta jalan keluarga')}</span>
         <b>{familyName(card.name, t)}</b>

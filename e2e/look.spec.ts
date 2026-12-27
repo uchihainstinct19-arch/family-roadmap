@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import type { Page } from '@playwright/test'
 import { seedFamily } from '../server/seed.ts'
-import { call, details, expect, signInAs, startFamily, test } from './fixtures.ts'
+import { call, details, expect, openMenu, signInAs, startFamily, test, type Server } from './fixtures.ts'
 
 type Rgb = [number, number, number]
 const light = (c: Rgb) => {
@@ -13,22 +13,26 @@ const contrast = (a: Rgb, b: Rgb) => {
   const [hi, lo] = [light(a), light(b)].sort((p, q) => q - p)
   return (hi + 0.05) / (lo + 0.05)
 }
-const hex = (h: string): Rgb => {
-  expect(h, 'a color as six digits').toMatch(/^#[0-9a-f]{6}$/i)
-  return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as Rgb
-}
+const THEMES = ['light', 'dark'] as const
 
-test('text and lines can be told from what they lie on', async ({ page }) => {
+for (const colorScheme of THEMES) test(`text and lines can be told from what they lie on, ${colorScheme}`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme })
   await page.goto('/gallery')
-  const color = async (name: string) => hex(await page.evaluate(n => getComputedStyle(document.documentElement).getPropertyValue(`--${n}`).trim(), name))
-  for (const under of ['ivory', 'beige', 'cream']) for (const text of ['ink', 'ink-2']) {
-    expect(contrast(await color(text), await color(under)), `${text} on ${under}`).toBeGreaterThanOrEqual(4.5)
-  }
-  for (const under of ['terracotta', 'lavender', 'sage', 'peach', 'mustard', 'sand']) {
-    expect(contrast(await color('ink'), await color(under)), `ink on ${under}`).toBeGreaterThanOrEqual(4.5)
-  }
-  for (const line of ['edge-must', 'edge-want', 'edge-can', 'edge-line']) {
-    expect(contrast(await color(line), await color('cream')), `${line} on cream`).toBeGreaterThanOrEqual(3)
+  const color = (name: string) => page.evaluate(n => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.color = `var(--${n})`
+    const c = getComputedStyle(probe).color.match(/\d+/g)!.map(Number)
+    probe.remove()
+    return c as [number, number, number]
+  }, name)
+  const pairs: [string[], string[], number][] = [
+    [['ink', 'ink-2'], ['bg', 'surface', 'card', 'soft'], 4.5],
+    [['ink'], ['must-soft', 'want-soft', 'can-soft', 'gold-soft', 'accent-soft', 'label'], 4.5],
+    [['on-accent'], ['accent'], 4.5], [['gold-ink'], ['gold-soft', 'bg'], 4.5], [['warn', 'danger', 'ok'], ['surface', 'card'], 4.5],
+    [['must', 'want', 'can', 'mark', 'main', 'accent', 'gold'], ['surface', 'card'], 3],
+  ]
+  for (const [over, under, least] of pairs) for (const o of over) for (const u of under) {
+    expect.soft(contrast(await color(o), await color(u)), `${o} on ${u}`).toBeGreaterThanOrEqual(least)
   }
 })
 
@@ -65,44 +69,42 @@ const faint = (page: Page) => page.evaluate(() => {
   return [...new Set(found)]
 })
 
-test('no page has a text too faint to read', async ({ page, server }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
+/** The pages that open once the review has begun. */
+const LATER = ['/ready', '/compare', '/review', '/plan']
+const begin = (server: Server) => server.pool.query("update family set review_state = 'finished'; update mission set planned = position % 3 <> 0")
+
+for (const colorScheme of THEMES) test(`no page has a text too faint to read, ${colorScheme}`, async ({ page, server }) => {
+  test.slow()
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme })
   for (const path of ['/gallery', '/f/example-santoso']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await page.waitForLoadState('networkidle')
-    expect(await faint(page), path).toEqual([])
+    expect.soft(await faint(page), path).toEqual([])
   }
   const { userIds } = await seedFamily(server.pool)
+  await begin(server)
   await signInAs(page, server, userIds.wife)
-  for (const path of ['/', '/family', '/vision', '/missions']) {
+  for (const [path, first] of [['/', '.db button'], ['/journey', '.br-hit'], ['/family', ''], ['/values', '.vchip'], ['/vision', '.vb-m'], ['/missions', '.mcard'], ...LATER.map(p => [p, ''])]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
-    expect(await faint(page), path).toEqual([])
+    expect.soft(await faint(page), path).toEqual([])
+    if (!first) continue
+    await page.locator(first).first().click()
+    await expect(details(page)).toBeVisible()
+    expect.soft(await faint(page), `${path}, something selected`).toEqual([])
   }
 })
 
-test('a key goes down when it is pressed', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'mouse only')
+test('a button answers to the pointer and shows the focus', async ({ page }, { project }) => {
+  test.skip(project.name !== 'desktop', 'mouse only')
   await page.goto('/gallery')
-  const key = page.getByRole('banner').getByRole('button', { name: /start yours/i })
-  const look = () => key.evaluate(e => { const s = getComputedStyle(e); return { shadow: s.boxShadow, move: s.transform } })
-  const press = async () => {
-    await key.hover()
-    await page.mouse.down()
-    await page.waitForTimeout(250)
-    const pressed = await look()
-    await page.mouse.move(5, 5)
-    await page.mouse.up()
-    return pressed
-  }
-  const up = await look()
-  expect(up.shadow).toContain('inset')
-  const down = await press()
-  expect(down.shadow).not.toBe(up.shadow)
-  expect(down.move).not.toBe('none')
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  expect((await press()).move).toBe('none')
+  const button = page.getByRole('banner').getByRole('button', { name: /start yours/i }), look = () => button.evaluate(e => getComputedStyle(e).backgroundColor)
+  const before = await look()
+  await button.hover()
+  await expect.poll(look).not.toBe(before)
+  await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => { const s = getComputedStyle(document.activeElement!); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 })).toBe(true)
 })
 
 /** Writes down everything the page's scripts set in motion. */
@@ -136,6 +138,7 @@ test('with reduced motion nothing moves on any page', async ({ page, server }) =
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await record(page)
   const { publicId, userIds } = await seedFamily(server.pool, { published: false })
+  await begin(server)
   const still = async (where: string) => {
     expect(await page.evaluate(() => document.getAnimations().map(a => (a as CSSAnimation).animationName ?? 'transition')), where).toEqual([])
     expect(await moved(page), where).toEqual([])
@@ -147,7 +150,7 @@ test('with reduced motion nothing moves on any page', async ({ page, server }) =
   }
   for (const path of ['/gallery', `/f/${publicId}`, `/f/${publicId}?view=vision`, `/f/${publicId}?view=values`, '/nowhere']) await visit(path)
   await signInAs(page, server, userIds.wife)
-  for (const [path, first] of [['/', '.br-hit'], ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard']]) {
+  for (const [path, first] of [['/', '.db button'], ['/journey', '.br-hit'], ...LATER.map(p => [p, '']), ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard']]) {
     await visit(path)
     if (!first) continue
     await page.locator(first).first().click()
@@ -161,13 +164,13 @@ test('the first script stays small', () => {
   expect(gzipSync(readFileSync(new URL(file, dir))).length).toBeLessThanOrEqual(139_272 + 40_960)
 })
 
-/** Every text that is cut off, or sticks out of the panel it belongs to. The journey and the row of steps scroll sideways, so they may. */
+/** Every text that is cut off, or sticks out of the panel it belongs to. The journey, the yearly plan and the row of steps scroll sideways, so they may. */
 const cut = (page: Page) => page.evaluate(() => {
   const found: string[] = []
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   while (walker.nextNode()) {
     const e = walker.currentNode.parentElement!, text = walker.currentNode.textContent!.trim()
-    if (!text || e.closest('svg, script, style, option, .sr, .skip, .tl, .steps, .toast') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    if (!text || e.closest('svg, script, style, option, .sr, .skip, .tl, .plan, .steps, .toast') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     const range = document.createRange()
     range.selectNodeContents(walker.currentNode)
     const r = range.getBoundingClientRect()
@@ -191,6 +194,7 @@ for (const lang of ['en', 'id'] as const) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.addInitScript(l => localStorage.setItem('lang', l), lang)
     const { publicId, userIds } = await seedFamily(server.pool)
+    await begin(server)
     const word = (n: number) => 'Kebersamaanselamanyadalamkasihsayang'.repeat(4).slice(0, n)
     await server.pool.query('update family set name = $1', [word(60)])
     await server.pool.query('update family_member set name = role::text || $1', [word(22)])
@@ -212,7 +216,7 @@ for (const lang of ['en', 'id'] as const) {
     }
     for (const path of ['/gallery', `/f/${publicId}`, `/f/${publicId}?view=vision`, `/f/${publicId}?view=values`, '/nowhere', '/join/nothing']) await visit(path)
     await signInAs(page, server, userIds.wife)
-    for (const [path, first] of [['/', '.br-hit'], ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard'], ['/gallery', '']]) {
+    for (const [path, first] of [['/', '.db button'], ['/journey', '.br-hit'], ...LATER.map(p => [p, '']), ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard'], ['/gallery', '']]) {
       await visit(path)
       if (!first) continue
       await page.locator(first).first().click()
@@ -249,7 +253,7 @@ test('everything to press is big enough for a finger', async ({ page, server }, 
   }
   for (const path of ['/gallery', '/f/example-santoso', `/f/${publicId}?view=vision`, '/nowhere']) await visit(path)
   await signInAs(page, server, userIds.wife)
-  for (const [path, first] of [['/', '.br-hit'], ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard']]) {
+  for (const [path, first] of [['/', '.db button'], ['/journey', '.br-hit'], ...LATER.map(p => [p, '']), ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard']]) {
     await visit(path)
     if (!first) continue
     await page.locator(first).first().click()
@@ -258,7 +262,8 @@ test('everything to press is big enough for a finger', async ({ page, server }, 
   }
   if (project.name === 'phone') {
     await page.goto('/')
-    await page.locator('.fam-open').click()
+    await expect(page.locator('.desk-dock')).toBeVisible()
+    await openMenu(page)
     expect.soft(await small(page), 'menu').toEqual([])
   }
 })

@@ -16,6 +16,17 @@ const ICONS = {
   bell: <><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2.500h-15z"/><path d="M10 21a2.200 2.200 0 0 0 4 0"/></>,
   link: <><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1.200 1.200"/><path d="M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1.200-1.200"/></>,
   album: <><rect x="3.500" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="M4 17l5-4 3.500 2.500 3-2.500 4.500 4"/></>,
+  home: <><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></>,
+  calendar: <><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></>,
+  board: <><rect x="4" y="4" width="4.500" height="16" rx="1"/><rect x="10" y="4" width="4.500" height="11" rx="1"/><rect x="16" y="4" width="4.500" height="7" rx="1"/></>,
+  compare: <><path d="M12 4v16M9 8H4M9 12H6M9 16H3M15 8h5M15 12h3M15 16h6"/></>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/></>,
+  moon: <><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/></>,
+  screen: <><rect x="3.500" y="5" width="17" height="11" rx="1.500"/><path d="M9 20h6M12 16v4"/></>,
+  side: <><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M9.500 5v14"/></>,
+  menu: <><path d="M4 7h16M4 12h16M4 17h16"/></>,
+  plus: <><path d="M12 5v14M5 12h14"/></>,
+  out: <><path d="M14 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8M11 12h9M17 9l3 3-3 3"/></>,
   lock: <><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></>,
 }
 export type IconName = keyof typeof ICONS

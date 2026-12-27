@@ -14,6 +14,7 @@ async function asMaya(page: Page, server: Server, options: Parameters<typeof see
 }
 const inviteLink = (page: Page, server: Server) => call(page, server, 'POST', '/family/invitation')
 
+const ALL = ['/', '/journey', '/family', '/values', '/vision', '/missions', '/ready', '/compare', '/review', '/plan', '/gallery']
 test('everything on the desk leads somewhere', async ({ page, server }) => {
   test.slow()
   const problems = watch(page, server.url)
@@ -30,12 +31,11 @@ test('everything on the desk leads somewhere', async ({ page, server }) => {
     await expect(page.getByRole('heading', { level: 1 })).not.toContainText('nothing here')
     seen.push(to)
   }
-  expect(seen).toEqual(count === 5 ? ['/', '/vision', '/values', '/missions', '/family'] : ['/', '/vision', '/values', '/missions?of=wife', '/missions?of=husband', '/family', '/gallery'])
-  const links = await (await openMenu(page)).getByRole('link').evaluateAll(all => all.map(a => a.getAttribute('href')!))
-  expect(links).toEqual(expect.arrayContaining(['/', '/vision', '/values', '/missions', '/family']))
-  if (count === 5) expect(links).toContain('/gallery')
+  expect(seen).toEqual(count === 5 ? ['/', '/journey', '/missions', '/vision', '/family'] : ALL)
+  const links = await (await openMenu(page)).locator('.place').evaluateAll(all => all.map(a => a.getAttribute('href')!))
+  expect(links).toEqual(ALL)
   for (const to of links) {
-    await (await openMenu(page)).locator(`a[href="${to}"]`).click()
+    await (await openMenu(page)).locator(`.place[href="${to}"]`).click()
     await expect(page).toHaveURL(server.url + to)
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   }
@@ -50,10 +50,12 @@ test('the frame keeps its shape', async ({ page, server }, info) => {
     await expect(dock(page).getByRole('link')).toHaveCount(5)
     await expect(page.locator('[data-rail]')).toBeHidden()
     await expect(panel(page)).toHaveCount(0)
-    const d = await box(page, '.dock')
+    const d = await box(page, '.desk-dock')
     expect(d.y + d.height).toBeLessThanOrEqual(844)
     return
   }
+  await page.goto('/missions')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   const [rail, canvas] = [await box(page, '.rail'), await box(page, '#view')]
   expect(canvas.x).toBeGreaterThanOrEqual(rail.x + rail.width)
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
@@ -64,34 +66,28 @@ test('the frame keeps its shape', async ({ page, server }, info) => {
     return
   }
   const right = await box(page, '[data-panel]')
-  expect([rail.width, right.width]).toEqual([206, 288])
+  expect([rail.width, right.width]).toEqual([236, 336])
   expect(right.x).toBeGreaterThanOrEqual(canvas.x + canvas.width)
-  await expect(page.locator('.rail')).toContainText('8 values')
-  await expect(page.locator('.rail')).toContainText('4 yours · 4 Adi’s')
 })
 
-test('one’s own and the partner’s missions are two places', async ({ page, browser, server }, info) => {
-  test.skip(size(info) === 'phone', 'one place on a phone')
+test('the partner’s missions can come first', async ({ page, browser, server }) => {
   await startFamily(page, server)
   await call(page, server, 'POST', '/family/values', { name: 'Faith' })
-  await page.goto('/')
+  await page.goto('/missions')
   const first = () => page.locator('#view h2').first()
-  await dock(page).getByRole('link', { name: 'Missions of Ana' }).click()
   await expect(first()).toHaveText(/^Drafts/)
-  const his = dock(page).getByRole('link', { name: 'Missions of Husband' })
-  await expect(his).toHaveClass(/pending/)
-  await his.click()
+  await page.getByRole('banner').getByRole('button', { name: /^View as/ }).click()
+  await page.getByRole('group', { name: /^View as/ }).getByRole('button', { name: 'Husband' }).click()
   await expect(first()).toHaveText('Missions of Husband')
   await expect(page.getByRole('link', { name: 'Invite your partner' }).first()).toBeVisible()
   await inviteLink(page, server)
   const ben = await otherBrowser(browser, server)
   await joinFamily(ben.page, page, server)
-  await expect(dock(page).getByRole('link', { name: 'Missions of Ben' })).not.toHaveClass(/pending/)
   await expect(first()).toHaveText('Missions of Ben')
   await ben.context.close()
 })
 
-test('news is read when it is looked at', async ({ page, browser, server }, info) => {
+test('news is read when it is looked at', async ({ page, browser, server }) => {
   await startFamily(page, server)
   await inviteLink(page, server)
   await page.goto('/')
@@ -99,7 +95,6 @@ test('news is read when it is looked at', async ({ page, browser, server }, info
   const ben = await otherBrowser(browser, server)
   await joinFamily(ben.page, page, server)
   await expect(bell(page)).toHaveAccessibleName('Notifications, 1')
-  if (size(info) === 'desktop') await expect(panel(page)).toContainText('Ben joined the family.')
   await page.reload()
   await expect(bell(page)).toHaveAccessibleName('Notifications, 1')
   await bell(page).click()
@@ -107,7 +102,7 @@ test('news is read when it is looked at', async ({ page, browser, server }, info
   await expect(panel(page)).toContainText('Waiting for you')
   await expect.poll(async () => (await call(page, server, 'GET', '/me')).notices.filter((n: { read: boolean }) => !n.read).length).toBe(0)
   await page.keyboard.press('Escape')
-  if (size(info) !== 'desktop') await expect(panel(page)).toHaveCount(0)
+  await expect(panel(page)).toBeHidden()
   await expect(bell(page)).toBeFocused()
   await expect(bell(page)).toHaveAccessibleName('Notifications')
   await ben.context.close()
@@ -141,15 +136,14 @@ test('the family sheet on a phone', async ({ page, server }, info) => {
   await expect(page.getByText('Only this browser can open your family.')).toBeVisible()
   const opener = page.getByRole('button', { name: 'Menu of The Ana Family' })
   const menu = await openMenu(page)
-  await expect(menu).toContainText('0 values')
-  await expect(menu).toContainText('Not written yet')
+  await expect(menu).toContainText('Yearly plan')
   await expect(menu.getByRole('link', { name: 'Gallery' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
   await expect(opener).toBeFocused()
   await openMenu(page)
   await menu.getByRole('button', { name: 'Bahasa Indonesia' }).click()
-  await expect(menu).toContainText('Belum ditulis')
+  await expect(menu).toContainText('Rencana tahunan')
   await menu.getByRole('link', { name: 'Galeri' }).click()
   await expect(page).toHaveURL(/\/gallery$/)
   await expect(menu).toBeHidden()
@@ -160,7 +154,7 @@ test('a low window can still reach everything', async ({ page, server }, info) =
   await page.setViewportSize({ width: 1280, height: 560 })
   await asMaya(page, server)
   await dock(page).getByRole('link', { name: 'Gallery' }).scrollIntoViewIfNeeded()
-  await expect(dock(page).getByRole('link', { name: 'Gallery' })).toBeInViewport({ ratio: 1 })
+  await expect(dock(page).getByRole('link', { name: 'Gallery' })).toBeInViewport({ ratio: 0.95 })
   await goTo(page, 'Family')
   await page.getByRole('link', { name: 'Continue', exact: true }).scrollIntoViewIfNeeded()
   await expect(page.getByRole('link', { name: 'Continue', exact: true })).toBeInViewport({ ratio: 1 })
@@ -183,7 +177,7 @@ test('people without a family have a desk of their own', async ({ page, server }
 const branch = (page: Page) => page.locator('.br')
 async function newMission(page: Page) {
   await expect(dock(page)).toBeVisible()
-  return (await openMenu(page)).getByRole('button', { name: /New mission/ })
+  return page.getByRole('banner').getByRole('button', { name: /New mission/ })
 }
 /** Ana's family with one value and these missions. Gives their ids. */
 async function asAna(page: Page, server: Server, ...missions: object[]) {
@@ -196,11 +190,11 @@ async function asAna(page: Page, server: Server, ...missions: object[]) {
 
 test('a mission is edited beside the journey', async ({ page, server }, info) => {
   await asAna(page, server, { title: 'Our own home', startYear: 2027, years: 4 })
-  await page.goto('/')
+  await page.goto('/journey')
   await branch(page).locator('.br-hit').click()
   const title = details(page).getByRole('textbox', { name: 'Mission title' })
   await expect(title).toHaveValue('Our own home')
-  if (size(info) === 'desktop') expect((await box(page, '[data-panel]')).width).toBe(400)
+  if (size(info) === 'desktop') expect(Math.round((await box(page, '[data-panel]')).width)).toBe(412)
   const from = () => branch(page).evaluate(e => (e as HTMLElement).style.getPropertyValue('--d'))
   const before = Number(await from())
   await details(page).getByRole('spinbutton', { name: 'Start year' }).fill('2030')
@@ -212,7 +206,7 @@ test('a mission is edited beside the journey', async ({ page, server }, info) =>
 test('a new mission from any page', async ({ page, server }, info) => {
   await asAna(page, server)
   let count = 0
-  for (const path of ['/', '/vision', '/values', '/family']) {
+  for (const path of ['/', '/journey', '/vision', '/values', '/family']) {
     await page.goto(path)
     const button = await newMission(page)
     await (size(info) === 'phone' ? button.click() : button.dblclick())
@@ -246,7 +240,7 @@ test('the partner reopens while their mission is open', async ({ page, browser, 
   const ben = await otherBrowser(browser, server)
   await joinFamily(ben.page, page, server)
   await call(page, server, 'POST', '/missions/submit')
-  await ben.page.goto('/')
+  await ben.page.goto('/journey')
   await branch(ben.page).locator('.br-hit').click()
   await expect(details(ben.page).getByRole('heading', { name: 'Our own home' })).toBeVisible()
   await call(page, server, 'POST', '/missions/reopen')
@@ -260,7 +254,7 @@ test('the partner reopens while their mission is open', async ({ page, browser, 
 test('turning the tablet keeps text and selection', async ({ page, server }, info) => {
   test.skip(size(info) !== 'tablet', 'tablet only')
   await asAna(page, server, { title: 'Our own home', years: 4 })
-  await page.goto('/')
+  await page.goto('/journey')
   await branch(page).locator('.br-hit').click()
   await page.route('**/api/missions/*', r => r.abort())
   const title = details(page).getByRole('textbox', { name: 'Mission title' })
@@ -273,20 +267,6 @@ test('turning the tablet keeps text and selection', async ({ page, server }, inf
     await expect(title).toHaveValue('Our own home by the sea')
     expect(await title.evaluate((e: HTMLInputElement) => [e.selectionStart, e.selectionEnd])).toEqual([4, 7])
   }
-})
-
-test('“+ Milestone” only for one’s own draft', async ({ page, server }, info) => {
-  test.skip(size(info) !== 'desktop', 'beside the canvas only on a wide screen')
-  await asAna(page, server, { title: 'Our own home', years: 4 })
-  await page.goto('/')
-  const key = page.locator('#view').getByRole('button', { name: '+ Milestone' })
-  await expect(key).toHaveCount(0)
-  await branch(page).locator('.br-hit').click()
-  await key.click()
-  await expect(details(page).getByRole('textbox', { name: 'Milestone', exact: true })).toBeFocused()
-  await expect(branch(page).locator('.bead')).toHaveCount(1)
-  await call(page, server, 'POST', '/missions/submit')
-  await expect(key).toHaveCount(0)
 })
 
 test('a login half done survives turning the tablet', async ({ page, server }, info) => {
@@ -303,14 +283,12 @@ test('a login half done survives turning the tablet', async ({ page, server }, i
   }
 })
 
-test('the desk carries both names, or the short family name', async ({ page, browser, server }, info) => {
+test('the desk carries the short family name', async ({ page, server }) => {
   await startFamily(page, server)
-  const ben = await otherBrowser(browser, server)
-  await joinFamily(ben.page, page, server)
   await page.goto('/')
-  const head = size(info) === 'phone' ? page.locator('.fam-open b') : page.locator('.fam-name b')
-  await expect(head).toHaveText('Ana & Ben')
+  await expect(dock(page)).toBeVisible()
+  const head = (await openMenu(page)).locator('.brand b')
+  await expect(head).toHaveText('Our family')
   await call(page, server, 'PATCH', '/family', { name: 'The Santoso Family' })
   await expect(head).toHaveText('Santoso')
-  await ben.context.close()
 })

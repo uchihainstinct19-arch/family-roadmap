@@ -103,7 +103,7 @@ test('a member sees their drafts before publishing', async ({ page, browser, ser
   const ben = await otherBrowser(browser, server)
   await joinFamily(ben.page, page, server)
   await addMission(page, server, { title: 'Our own home', years: 5 })
-  await Promise.all([open(page, '/'), open(ben.page, '/')])
+  await Promise.all([open(page, '/journey'), open(ben.page, '/journey')])
   await expect(page.getByText(DRAFT)).toBeVisible()
   await expect(branch(page, 'Our own home')).toHaveAccessibleName(/only you can see this/)
   await expect(page.locator('.br.draft.locked')).toHaveCount(1)
@@ -184,7 +184,7 @@ async function twenty(page: Page, server: Server) {
 test('twenty missions can all be reached', async ({ page, server, isMobile }) => {
   test.setTimeout(45_000)
   await twenty(page, server)
-  await open(page, '/')
+  await open(page, '/journey')
   await expect(page.locator('.br')).toHaveCount(20)
   const tall = await line(page).evaluate(e => e.scrollHeight - e.clientHeight)
   expect(tall).toBeGreaterThan(40)
@@ -213,7 +213,7 @@ test('a very long name and a mission of no length', async ({ page, server }) => 
   await addMission(page, server, { title: long, years: 4 })
   await addMission(page, server, { title: 'Soon', years: 0 })
   await call(page, server, 'POST', '/missions')
-  await open(page, '/')
+  await open(page, '/journey')
   await expect(branch(page, 'Untitled mission')).toHaveCount(1)
   const name = (await page.locator('.br-name', { hasText: 'very long name' }).boundingBox())!, bar = (await page.locator('.br', { hasText: 'very long name' }).boundingBox())!
   expect(name.x).toBeGreaterThanOrEqual(bar.x)

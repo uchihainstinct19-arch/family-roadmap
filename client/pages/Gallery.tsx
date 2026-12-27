@@ -5,6 +5,7 @@ import { toCard } from '../../shared/names.ts'
 import type { GalleryCard, PublicFamily } from '../../shared/types.ts'
 import { FamilyCard } from '../components/FamilyCard.tsx'
 import { Icon } from '../components/Icon.tsx'
+import { Skeleton } from '../components/LoadState.tsx'
 import { PageHead } from '../components/PageHead.tsx'
 import { useStartDialog } from '../components/StartDialog.tsx'
 import { useToast } from '../components/Toast.tsx'
@@ -112,7 +113,7 @@ export function Gallery() {
         {[...cards, ...examples].map(card)}
       </div>
 
-      {state === 'loading' && <p className="quiet g-note" role="status">{t('Loading families…', 'Memuat keluarga…')}</p>}
+      {state === 'loading' && <><p className="sr" role="status">{t('Loading families…', 'Memuat keluarga…')}</p><Skeleton /></>}
       {state === 'failed' && <Failed retry={() => load(next ?? undefined)} />}
       {state === 'ready' && next && <p className="g-more"><button className="btn ghost" onClick={() => load(next)}>{t('Show more', 'Tampilkan lagi')}</button></p>}
       {examples.length > 0 && <p className="quiet g-note">{t('Families marked as examples are invented.', 'Keluarga bertanda contoh adalah rekaan.')}</p>}

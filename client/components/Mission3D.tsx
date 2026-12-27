@@ -7,7 +7,7 @@ import { useLang } from '../lib/lang.tsx'
 import { FlagMark } from './marks.tsx'
 import type { Controls, Place, Scene3D } from './Scene3D.tsx'
 
-type Seen = Omit<WrittenMission, 'importance' | 'submitted'>
+type Seen = Pick<WrittenMission, 'title' | 'description' | 'flag' | 'must' | 'want' | 'can' | 'valueIds' | 'outcome' | 'milestones'>
 type Point = { place: Place; kind: string; label: string; text: string }
 
 /** The button in a mission's drawer, and the view it opens. */

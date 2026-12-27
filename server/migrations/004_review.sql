@@ -17,3 +17,7 @@ create table activity (
   created_at timestamptz not null default now()
 );
 create index activity_newest on activity (family_id, created_at desc);
+
+-- The month of a year, where someone knows it.
+alter table mission add start_month smallint check (start_month between 1 and 12);
+alter table mission_milestone add month smallint check (month between 1 and 12);

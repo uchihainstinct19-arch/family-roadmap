@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { otherRole } from '../../shared/names.ts'
-import { isSubmitted } from '../../shared/steps.ts'
+import { waitingFor } from '../../shared/desk.ts'
+import { begun, isSubmitted } from '../../shared/steps.ts'
 import { roleLabel } from '../../shared/vocabulary.ts'
 import { Aside } from '../components/desk/Panel.tsx'
 import { Icon } from '../components/Icon.tsx'
@@ -12,8 +13,10 @@ import { StepStrip } from '../components/StepStrip.tsx'
 import { useToast } from '../components/Toast.tsx'
 import { ApiError } from '../lib/api.ts'
 import { useDesk } from '../lib/desk.tsx'
+import { view } from '../lib/kept.ts'
 import { useLang } from '../lib/lang.tsx'
 import { useFamily, useMe } from '../lib/me.tsx'
+import { nextStep } from '../lib/next.ts'
 import { flushAll, missionHolding } from '../lib/save.ts'
 import { useReopen } from '../lib/submit.ts'
 
@@ -23,13 +26,16 @@ export function Missions() {
   const { change } = useMe()
   const family = useFamily()
   const toast = useToast()
-  const { mine, partner: theirs } = family.written, submitted = isSubmitted(mine)
+  const { mine, partner: theirs } = family.written, together = begun(family), submitted = isSubmitted(mine)
   const { select, write, busy: starting } = useDesk(), reopen = useReopen()
   const [busy, setBusy] = useState(false)
   const closed = !family.values.length
-  const theirsFirst = useSearchParams()[0].get('of') === otherRole(family.role)
+  const theirsFirst = [useSearchParams()[0].get('of'), view.use()].includes(otherRole(family.role))
   const me = family.members[family.role]!.name, role = otherRole(family.role)
   const partner = family.members[role]?.name ?? (family.partnerName || roleLabel(role, t))
+
+  /** The way on once these are submitted. */
+  const step = waitingFor(family).find(w => w !== 'invite' && w !== 'vision'), next = submitted && step && nextStep(step, family, t)
 
   async function submit() {
     if (busy) return
@@ -66,8 +72,8 @@ export function Missions() {
         {[
           <section key="own" aria-labelledby="own">
             <div className="sec-row">
-              <h2 className="sec" id="own">{submitted ? t('Submitted', 'Terkirim') : t('Drafts', 'Draf')} · {mine.length}</h2>
-              {!closed && !submitted && <button className="key sm" disabled={starting} onClick={write}>+ {t('New mission', 'Misi baru')}</button>}
+              <h2 className="sec" id="own">{together ? t('Your missions', 'Misi Anda') : submitted ? t('Submitted', 'Terkirim') : t('Drafts', 'Draf')} · {mine.length}</h2>
+              {!closed && (together || !submitted) && <button className="key sm" disabled={starting} onClick={write}>+ {t('New mission', 'Misi baru')}</button>}
             </div>
             {mine.length > 0 && <MissionList missions={mine} by={family.role} />}
             {closed ? (
@@ -76,7 +82,7 @@ export function Missions() {
                 <Link className="btn sm" to="/values">{t('Choose your values', 'Pilih nilai Anda')}</Link>
               </div>
             ) : !mine.length && <EmptyList />}
-            <OtherStartList closed={closed} submitted={submitted} />
+            <OtherStartList closed={closed} submitted={submitted && !together} />
           </section>,
           <section key="theirs" aria-labelledby="theirs">
             <div className="sec-row"><h2 className="sec" id="theirs">{t('Missions of', 'Misi')} {partner}</h2></div>
@@ -90,8 +96,10 @@ export function Missions() {
       <Aside><FlagTable /></Aside>
       {(submitted || !closed) && <footer className="page-foot">
         {submitted ? <>
-          <span className="ok-line"><i />{family.members[role] ? t(`Submitted. ${partner} can read them.`, `Terkirim. ${partner} bisa membacanya.`) : t('Submitted. Your partner can read them after joining.', 'Terkirim. Pasangan Anda bisa membacanya setelah bergabung.')}</span>
-          <button className="link" onClick={reopen}>{t('Reopen and revise my missions', 'Buka kembali dan perbaiki misi saya')}</button>
+          {next ? <Link className="btn" to={next.to}>{next.action}</Link> : <Link className="btn" to="/journey">{t('Open our journey', 'Buka perjalanan kami')}</Link>}
+          {!together && <><span className="ok-line"><i />{family.members[role] ? t(`Submitted. ${partner} can read them.`, `Terkirim. ${partner} bisa membacanya.`) : t('Submitted. Your partner can read them after joining.', 'Terkirim. Pasangan Anda bisa membacanya setelah bergabung.')}</span>
+          <button className="link" onClick={reopen}>{t('Reopen and revise my missions', 'Buka kembali dan perbaiki misi saya')}</button></>}
+          {together && <span className="why">{next ? next.title : t('Your roadmap is published.', 'Peta jalan Anda sudah terbit.')}</span>}
         </> : <>
           <button className="btn" disabled={!mine.length || busy} onClick={submit}>{t('Submit my missions for alignment', 'Kirim misi saya untuk diselaraskan')}</button>
           <span className="why">{mine.length

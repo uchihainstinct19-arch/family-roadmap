@@ -33,7 +33,7 @@ test('a mission is written field by field', async () => {
   const blank = {
     id, title: '', description: '', category: 'family', flag: 'want', must: 5, want: 7, can: 5, startYear: year + 1, years: 3,
     valueIds: [], outcome: '', milestones: [], importance: 3, submitted: false,
-    shared: false, status: 'planned', column: 'want', position: 0, planned: false, dependsOn: null, movedBy: null,
+    shared: false, status: 'planned', column: 'want', position: 0, planned: false, dependsOn: null, movedBy: null, startMonth: null,
   }
   assert.deepEqual(await written(c), [blank])
   const fields = {
@@ -78,7 +78,7 @@ test('milestones keep the order they were added in', async () => {
     steps.push((await r.json() as any).id)
     assert.equal((await c.patch(`/api/missions/${id}/milestones/${steps.at(-1)}`, { title })).status, 204)
   }
-  assert.deepEqual((await written(c))[0].milestones[2], { id: steps[2], title: 'Buy', after: 6, done: false })
+  assert.deepEqual((await written(c))[0].milestones[2], { id: steps[2], title: 'Buy', after: 6, month: null, done: false })
   assert.equal((await c.patch(`/api/missions/${id}/milestones/${steps[0]}`, { after: 40 })).status, 204)
   assert.deepEqual((await written(c))[0].milestones.map((s: any) => [s.title, s.after]), [['Save', 40], ['Search', 6], ['Buy', 6]])
   assert.deepEqual(await answer(await c.patch(`/api/missions/${id}/milestones/${steps[0]}`, { after: 81 })), [400, { error: 'invalid', field: 'after' }])
@@ -152,4 +152,21 @@ test('the hundredth mission is the last', async () => {
   await t.pool.query(`insert into mission (owner_user_id, family_id, start_year) select user_id, family_id, 2027 from family_member, generate_series(1, 99)`)
   await add(c)
   assert.deepEqual(await answer(await c.post('/api/missions')), [409, { error: 'full' }])
+})
+
+test('a month may be given, and taken away again', async () => {
+  const { c } = await ana()
+  const id = await add(c)
+  const { id: step } = await (await c.post(`/api/missions/${id}/milestones`)).json() as any
+  const months = async () => { const [m] = await written(c); return [m.startMonth, m.milestones[0].month] }
+  assert.deepEqual(await months(), [null, null])
+  for (const month of [4, 12, null]) {
+    assert.equal((await c.patch(`/api/missions/${id}`, { startMonth: month })).status, 204)
+    assert.equal((await c.patch(`/api/missions/${id}/milestones/${step}`, { month })).status, 204)
+    assert.deepEqual(await months(), [month, month])
+  }
+  await c.patch(`/api/missions/${id}`, { startMonth: 4 })
+  await c.patch(`/api/missions/${id}`, { title: 'Same month' })
+  assert.deepEqual(await months(), [4, null])
+  for (const month of [0, 13, 1.5, '3']) assert.equal((await c.patch(`/api/missions/${id}`, { startMonth: month })).status, 400)
 })

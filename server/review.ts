@@ -31,6 +31,8 @@ export const startReview = (pool: pg.Pool, m: Member): Promise<Reviewed> => tx(p
   if (members.length < 2) return 'waiting'
   for (const p of members) if (!isSubmitted(await readMissions(c, { familyId: m.familyId, ownerId: p.user_id }))) return 'waiting'
   await c.query(`update family set review_state = 'open' where id = $1`, [m.familyId])
+  // From now on both see them in one order.
+  await c.query('update mission m set position = o.n from (select id, row_number() over (order by position, created_at, id) - 1 as n from mission where family_id = $1) o where m.id = o.id', [m.familyId])
   await logActivity(c, m, 'started')
   await notify(c, m.familyId, 'started', { name: members.find(p => p.user_id === m.userId)!.name }, { except: m.userId })
   return 'ok'

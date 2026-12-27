@@ -2,14 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { Link } from 'react-router'
 import { BEND, laneGap, layoutLanes, placeNames, placeSteps, stretches } from '../../shared/lanes.ts'
 import { familyName, orderValues, valueName } from '../../shared/names.ts'
-import { axisYears, buildTimeline, fitZoom, MAX_PX_PER_YEAR, PAD, type TimelineItem } from '../../shared/timeline.ts'
-import type { PublicFamily, PublicMission, T } from '../../shared/types.ts'
+import { axisMonths, axisYears, buildTimeline, fitZoom, MAX_PX_PER_YEAR, MONTHS_FROM, PAD, type TimelineItem } from '../../shared/timeline.ts'
+import type { PublicFamily, PublicMilestone, PublicMission, T } from '../../shared/types.ts'
 import { FLAGS, roleLabel } from '../../shared/vocabulary.ts'
-import { endYear, progress } from '../../shared/years.ts'
+import { endYear, milestoneAt, monthAt, monthName, progress } from '../../shared/years.ts'
 import { missionOf, useDesk, type Selection } from '../lib/desk.tsx'
 import { useLang } from '../lib/lang.tsx'
 import { reduced } from '../lib/motion.ts'
-import { useScreen } from '../lib/screen.ts'
 import { Branch, type Placed } from './Branch.tsx'
 import { FlagMark } from './marks.tsx'
 import { useToast } from './Toast.tsx'
@@ -18,10 +17,12 @@ const ZOOM_MS = 340
 /** Where it opens: close enough to read the names of missions of two years. */
 const FIRST_ZOOM = 72
 const INTRO_MS = 2600
-/** Above the lanes, for the years. */
-const AXIS = 46
+/** Above the lanes, for the years and months. */
+const AXIS = 66
 /** Beyond the last lane, for the names on it. */
-const RIM = 34
+const RIM = 42
+/** Between milestones of the same time. */
+const STEP = 24
 const NOBODY: Set<string> = new Set()
 const glide = (): ScrollBehavior => (reduced() ? 'auto' : 'smooth')
 /** Places something d years after the start; --ppy, pixels per year, comes from the journey. */
@@ -58,12 +59,12 @@ function place(family: PublicFamily, start: number, ppy: number, own: Set<string
     const name = names[m.id]
     const taken = name && Math.min(name.width, textWidth(m.title, '700 12px') + 48 + (m.shared ? 12 : 0) + (own.has(m.id) ? 16 : 0))
     const free = stretches(lanes, m.id, start, ppy).map(([a, b]): [number, number] => (name && a === name.x ? [a + taken!, b] : [a, b]))
-    const steps = m.milestones.toSorted((a, b) => a.after - b.after)
-    const nth = steps.map((s, i) => i - steps.findIndex(o => o.after === s.after))
+    const when = (s: PublicMilestone) => milestoneAt(m, s), steps = m.milestones.toSorted((a, b) => when(a) - when(b))
+    const nth = steps.map((s, i) => i - steps.findIndex(o => when(o) === when(s)))
     const fits = placeSteps(free, steps.map((s, i) => ({
-      x: left + Math.min(length - bend, Math.max(bend, (m.startYear + s.after - lane.from) * ppy + nth[i] * 16)), width: textWidth(s.title || 'Milestone', '600 11px') + 10,
+      x: left + Math.min(length - bend, Math.max(bend, (when(s) - lane.from) * ppy + nth[i] * STEP)), width: textWidth(s.title || 'Milestone', '600 11px') + 12,
     })))
-    return [m.id, { lane, name: name && { x: name.x - left + 3, width: name.width - 6 }, steps: steps.map((s, i) => ({ id: s.id, nth: nth[i], named: fits[i] })) }]
+    return [m.id, { lane, room: length - 2 * bend >= 28, name: name && { x: name.x - left + 3, width: name.width - 6 }, steps: steps.map((s, i) => ({ id: s.id, nth: nth[i], named: fits[i] })) }]
   }))
 }
 
@@ -82,11 +83,10 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, key
 }) {
   const { t } = useLang()
   const toast = useToast()
-  const { selection, select, clear, write, addStep, busy } = useDesk()
-  const wide = useScreen() === 'desktop'
+  const { selection, select, clear } = useDesk()
   const data = useMemo(() => buildTimeline(family), [family])
   const span = data.end - data.start
-  const now = new Date().getFullYear()
+  const today = new Date(), now = today.getFullYear(), month = today.getMonth() + 1
 
   const root = useRef<HTMLDivElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
@@ -136,8 +136,8 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, key
     }
   }
 
-  /** Zooms so that the year under anchor, in pixels from the left edge, stays where it is. */
-  function zoomTo(wanted: number, { anchor = scroll.current!.clientWidth / 2, animate = false, toStart = false } = {}) {
+  /** Zooms so that the year under anchor, in pixels from the left edge, stays where it is, or so that it ends scrolled `to` a place. */
+  function zoomTo(wanted: number, { anchor = scroll.current!.clientWidth / 2, animate = false, to = null as number | null } = {}) {
     const sc = scroll.current!, z = zoom.current
     const target = Math.max(Math.min(fit(), z.target), Math.min(MAX_PX_PER_YEAR, wanted))
     const from = z.now, left = sc.scrollLeft
@@ -146,7 +146,7 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, key
       const year = (sc.scrollLeft + anchor - PAD) / z.now
       z.now = px
       root.current!.style.setProperty('--ppy', String(px))
-      sc.scrollLeft = toStart ? left * (1 - k) : PAD + year * px - anchor
+      sc.scrollLeft = to !== null ? left + (to - left) * k : PAD + year * px - anchor
       follow()
     }
     cancelAnimationFrame(z.frame)
@@ -250,17 +250,15 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, key
     return () => cancelAnimationFrame(frame)
   }, [selection])
 
-  function jump(to: 'start' | 'now' | 'end') {
-    const sc = scroll.current!
+  /** The twelve months of this year, or of the first or last one when the journey does not reach it. */
+  function thisYear() {
+    const width = scroll.current!.clientWidth, px = Math.min(MAX_PX_PER_YEAR, Math.max(MONTHS_FROM, width - 28)), year = Math.max(data.start, Math.min(data.end - 1, now))
+    zoomTo(px, { animate: true, to: PAD + (year - data.start) * px - 14 })
+    if (now < data.start) toast(t(`The journey starts in ${data.start}`, `Perjalanan dimulai pada ${data.start}`))
+  }
+  function toStart() {
     zoomTo(zoom.current.target) // finish a zoom still under way, it would stop the scrolling
-    if (to === 'end') {
-      sc.scrollTo({ left: sc.scrollWidth, behavior: glide() })
-      if (!reduced()) heaven.current!.querySelector('.te-mark')!.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 900, easing: 'ease-out' })
-      return
-    }
-    const left = to === 'start' ? 0 : x(Math.max(data.start, Math.min(data.end, now))) - sc.clientWidth * 0.3
-    sc.scrollTo({ left: now < data.start ? 0 : left, behavior: glide() })
-    if (to === 'now' && now < data.start) toast(t(`The journey starts in ${data.start}`, `Perjalanan dimulai pada ${data.start}`))
+    scroll.current!.scrollTo({ left: 0, behavior: glide() })
   }
 
   // Mouse only: touch scrolls by itself.
@@ -292,6 +290,7 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, key
 
   const same = (s: Selection) => JSON.stringify(s) === JSON.stringify(selection)
   const toggle = (s: Selection) => (same(s) ? clear(true) : select(s))
+  const months = useMemo(() => axisMonths(data, ppy), [data, ppy])
   const curve = useMemo(() => loadCurve(data.load), [data])
   const pearls = data.years.filter(y => data.items[y][0].type !== 'milestone')
   const done = (y: number) => { const ms = data.items[y].flatMap(i => (i.type === 'mission' ? [i.mission] : [])); return ms.length > 0 && ms.every(m => m.status === 'done' || progress(m) === 1) }
@@ -302,21 +301,15 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, key
     <div ref={root} className={`journey ${something ? 'has-sel' : ''}`} style={{ '--span': span } as CSSProperties}>
       <div className="jr-bar">
         {keys}
-        {home && (
-          <div className="jr-keys">
-            <button className="key sm" disabled={busy} onClick={write}>+ {t('Mission', 'Misi')}</button>
-            {wide && chosen && own.has(chosen.id) && <button className="key sm" disabled={busy} onClick={() => addStep(chosen.id)}>+ {t('Milestone', 'Milestone')}</button>}
-          </div>
-        )}
-        <div className="jr-keys" role="group" aria-label={t('Jump to', 'Lompat ke')}>
-          <button className="key sm" onClick={() => jump('start')}>{t('Start', 'Awal')}</button>
-          <button className="key sm" onClick={() => jump('now')}>{t('This year', 'Tahun ini')}</button>
-          <button className="key sm" onClick={() => jump('end')}>{t('Heaven', 'Surga')}</button>
+        <div className="seg" role="group" aria-label={t('Jump to', 'Lompat ke')}>
+          <button onClick={toStart}>{t('Start', 'Awal')}</button>
+          <button onClick={thisYear}>{t('This year', 'Tahun ini')}</button>
+          <button onClick={() => zoomTo(fit(), { animate: true, to: 0 })}>{t('Whole journey', 'Seluruh perjalanan')}</button>
         </div>
-        <div className="jr-keys">
-          <button className="key sm sq" aria-label={t('Zoom out', 'Perkecil')} onClick={() => zoomTo(zoom.current.target * 0.66, { animate: true })}>−</button>
-          <button className="key sm" onClick={() => zoomTo(fit(), { animate: true, toStart: true })}>{t('Whole journey', 'Seluruh perjalanan')}</button>
-          <button className="key sm sq" aria-label={t('Zoom in', 'Perbesar')} onClick={() => zoomTo(zoom.current.target * 1.5, { animate: true })}>+</button>
+        <div className="seg" role="group" aria-label={t('Zoom', 'Perbesaran')}>
+          <button aria-label={t('Zoom out', 'Perkecil')} onClick={() => zoomTo(zoom.current.target * 0.66, { animate: true })}>−</button>
+          <span aria-hidden="true">{months.length ? t('Months', 'Bulan') : t('Years', 'Tahun')}</span>
+          <button aria-label={t('Zoom in', 'Perbesar')} onClick={() => zoomTo(zoom.current.target * 1.5, { animate: true })}>+</button>
         </div>
       </div>
 
@@ -342,10 +335,11 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, key
             e.currentTarget.scrollBy(...by)
           }}
         >
-          <div className="tl-track" style={{ height: tall, '--ly': `${lineY}px`, '--gap': `${gap}px` } as CSSProperties}>
+          <div className={`tl-track ${months.length ? 'months' : ''}`} style={{ height: tall, '--ly': `${lineY}px`, '--gap': `${gap}px` } as CSSProperties}>
             <div className="tl-axis" aria-hidden="true">
               {axisYears(data, ppy).map(y => <span key={y} style={at(y - data.start)}>{y}</span>)}
-              {now >= data.start && now <= data.end && <em style={at(now - data.start)}>{t('now', 'kini')}</em>}
+              {months.map(m => <b key={`${m.year}-${m.month}`} className={m.year === now && m.month === month ? 'now' : ''} style={at(monthAt(m.year, m.month) + 1 / 24 - data.start)}>{monthName(m.month, t)}</b>)}
+              {now >= data.start && now < data.end && <em style={at(monthAt(now, month) + (today.getDate() - 1) / 372 - data.start)}>{t('now', 'kini')}</em>}
             </div>
             {axisYears(data, ppy).map(y => <i key={y} className="tl-guide" style={at(y - data.start)} />)}
             <svg className="tl-curve" viewBox={`0 0 ${span} 40`} height="40" preserveAspectRatio="none" aria-hidden="true">
@@ -368,7 +362,7 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, key
             ))}
             {!family.missions.length && (
               <p className="tl-empty">{home
-                ? t('Your missions will branch off this line. Write the first one with “+ Mission”.', 'Misi Anda akan bercabang dari garis ini. Tulis yang pertama dengan “+ Misi”.')
+                ? t('Your missions will branch off this line. Write the first one with “New mission”.', 'Misi Anda akan bercabang dari garis ini. Tulis yang pertama dengan “Misi baru”.')
                 : t('Missions appear here once both partners confirm the roadmap.', 'Misi muncul di sini setelah kedua pasangan menyetujui peta jalan.')}</p>
             )}
           </div>

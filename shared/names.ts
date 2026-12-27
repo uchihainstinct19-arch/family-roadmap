@@ -62,7 +62,7 @@ export function noticeText(n: Pick<Notice, 'type' | 'params'>, t: T): string {
     `${name} bergabung membawa ${missions} misi${values ? ` dan ${values} nilai baru` : ''}.`)
 }
 /** The page a notice is about. */
-export const noticeLink = (n: Pick<Notice, 'type' | 'params'>) => ({ started: '/compare', confirmed: '/plan', published: '/' } as Partial<Record<Notice['type'], string>>)[n.type] ?? (Number(n.params.missions) ? '/missions' : '/family')
+export const noticeLink = (n: Pick<Notice, 'type' | 'params'>) => ({ started: '/compare', confirmed: '/plan', published: '/journey' } as Partial<Record<Notice['type'], string>>)[n.type] ?? (Number(n.params.missions) ? '/missions' : '/family')
 
 /** What one of them did, after their name. */
 export const activityText = ({ type, params: { title, other, column, year, number } }: Pick<Activity, 'type' | 'params'>, t: T): string => ({

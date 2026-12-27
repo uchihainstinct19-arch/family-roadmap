@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { orderValues, valueName } from '../../shared/names.ts'
+import { begun } from '../../shared/steps.ts'
 import type { Column, PublicFamily } from '../../shared/types.ts'
 import { columnInfo, flagInfo } from '../../shared/vocabulary.ts'
 import { durationShort } from '../../shared/years.ts'
@@ -30,12 +31,12 @@ type Edit = {
  */
 export function VisionBoard({ family, draft = false, own, edit }: { family: PublicFamily; draft?: boolean; own?: Set<string>; edit?: Edit }) {
   const { t } = useLang()
-  const { change } = useMe()
+  const { me, change } = useMe()
   const { selection, select, clear } = useDesk()
   const root = useRef<HTMLDivElement>(null), ties = useRef<SVGSVGElement>(null)
   const chosen = family.missions.find(m => m.id === missionOf(selection)), written = useOwnSelected()
   /** The selected mission, when it can be tied to values here. */
-  const open = edit && written && !written.submitted ? written : undefined
+  const open = edit && written && (!written.submitted || (me?.family && begun(me.family))) ? written : undefined
   const [tied, tie] = useToggles(open?.id ?? '', open?.valueIds ?? [], valueIds => change(`/missions/${open!.id}`, 'PATCH', { valueIds }))
   const served = open ? tied : chosen ? chosen.valueIds : edit ? edit.rests : family.vision?.valueIds ?? []
   const { vision } = family, sides = draft ? SIDES.map(s => s.filter(c => c !== 'later')) : SIDES
@@ -103,7 +104,7 @@ export function VisionBoard({ family, draft = false, own, edit }: { family: Publ
                   {here.map(m => {
                     const next = m.milestones.find(s => !s.done && s.title)
                     return (
-                      <li key={m.id} data-card={m.id}>
+                      <li key={m.id} data-card={m.id} data-by={m.shared ? 'both' : m.by}>
                         <button className={`vb-m clay ${m.flag}`} data-tie={m.id} aria-pressed={m === chosen} onClick={() => (m === chosen ? clear(true) : select({ kind: 'mission', id: m.id }))}>
                           <b>{title(m)}</b>
                           <span className="vb-who">{(m.shared ? ['wife', 'husband'] as const : [m.by]).map(r => <Avatar key={r} role={r} label="" />)}</span>

@@ -1,10 +1,9 @@
 import { useEffect } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { familyName, noticeText } from '../../shared/names.ts'
-import { authClient } from '../lib/auth.ts'
 import { useLang } from '../lib/lang.tsx'
 import { hasLogin, useMe } from '../lib/me.tsx'
-import { flushAll } from '../lib/save.ts'
+import { useSignOut } from '../lib/signout.ts'
 import { SignInOptions } from './SignInOptions.tsx'
 import { useLanding } from './StartDialog.tsx'
 import { useToast } from './Toast.tsx'
@@ -14,7 +13,7 @@ export function KeepPanel() {
   const { t } = useLang()
   const { me, config, refresh } = useMe()
   const toast = useToast()
-  const navigate = useNavigate()
+  const signOut = useSignOut()
   const land = useLanding()
   const { hash } = useLocation()
   useEffect(() => { if (hash === '#keep') document.getElementById('keep')?.scrollIntoView() }, [hash])
@@ -31,13 +30,6 @@ export function KeepPanel() {
     }
     const moved = me.family?.id !== before && me.notices.find(n => n.type === 'moved')
     toast(moved ? noticeText(moved, t) : before ? t('Your roadmap is kept', 'Peta jalan Anda tersimpan') : t('Your missions are kept', 'Misi Anda tersimpan'))
-  }
-  async function signOut() {
-    await flushAll()
-    const { error } = await authClient.signOut().catch(() => ({ error: true }))
-    if (error) { toast(t('That did not work. Try again.', 'Tidak berhasil. Coba lagi.')); return }
-    await refresh().catch(() => {})
-    navigate('/gallery')
   }
 
   return (

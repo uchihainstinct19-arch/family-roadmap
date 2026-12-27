@@ -39,6 +39,13 @@ test('what is waiting', () => {
   assert.deepEqual(waitingFor(member({ ...alone, invitation: link('expired') })), ['invite', 'missions'])
   assert.deepEqual(waitingFor(member({})), ['missions'])
   assert.deepEqual(waitingFor(member({ written: { mine: [written('a', true)], partner: null } })), ['ready'])
+  // The vision is optional, so it never stands in the way of what the two do together.
+  const visionDraft = { ...member({}).visionDraft, statement: '' }, sent = { mine: [written('a', true)], partner: [written('b', true)] }
+  const review = { ...member({}).review, state: 'open' as const }
+  assert.deepEqual(waitingFor(member({ visionDraft })), ['vision'])
+  assert.deepEqual(waitingFor(member({ visionDraft, written: sent })), ['ready', 'vision'])
+  assert.deepEqual(waitingFor(member({ visionDraft, written: sent, review })), ['review', 'vision'])
+  assert.deepEqual(waitingFor(member({ visionDraft, written: sent, review: { ...review, state: 'finished', changed: false } })), ['vision'])
 })
 
 test('what comes next', () => {

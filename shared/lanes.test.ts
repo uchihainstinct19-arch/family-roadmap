@@ -67,9 +67,9 @@ test('a name takes the widest free stretch, and none when there is too little ro
 })
 
 test('lanes move closer before they need more room', () => {
-  assert.equal(laneGap(2, 500), 58)
-  assert.ok(laneGap(6, 500) < 58 && laneGap(6, 500) > 34)
-  assert.equal(laneGap(12, 500), 34)
+  assert.equal(laneGap(2, 500), 72)
+  assert.ok(laneGap(4, 500) < 72 && laneGap(4, 500) > 46)
+  assert.equal(laneGap(12, 500), 46)
 })
 
 test('a milestone’s name lies beside it where there is room', () => {
@@ -81,4 +81,9 @@ test('a milestone’s name lies beside it where there is room', () => {
   assert.deepEqual(at([[110, 100], [290, 80]]), ['right', 'left'])
   assert.deepEqual(at([[110, 120], [290, 80]]), ['right', null], 'not over the one before')
   assert.deepEqual(at([[110, 100], [200, 60]]), [null, 'right'], 'not over the next one')
+})
+
+test('a mission leaves the line in its month', () => {
+  const { a } = layoutLanes([mission('a', 2027, 3, { startMonth: 7 })], 2026)
+  assert.deepEqual([a.from, a.to], [2027.5, 2030.5])
 })

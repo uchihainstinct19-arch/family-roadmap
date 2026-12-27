@@ -9,7 +9,6 @@ import { Avatar } from '../components/Avatar.tsx'
 import { Details } from '../components/Details.tsx'
 import { FavoriteButton } from '../components/FavoriteButton.tsx'
 import { Journey } from '../components/Journey.tsx'
-import { LangSwitch } from '../components/LangSwitch.tsx'
 import { LoadState } from '../components/LoadState.tsx'
 import { RoadmapState } from '../components/RoadmapState.tsx'
 import { useStartDialog } from '../components/StartDialog.tsx'
@@ -20,7 +19,6 @@ import { useFavorites } from '../lib/favorites.ts'
 import { useLang } from '../lib/lang.tsx'
 import { useLoad } from '../lib/load.ts'
 import { useMe } from '../lib/me.tsx'
-import { useScreen } from '../lib/screen.ts'
 import { NotFound } from './NotFound.tsx'
 
 /** Any listed family, or an example, to look at but not change. */
@@ -59,20 +57,18 @@ export function FamilyPage() {
   </>
 }
 
-/** Whose family this is, the way back, and what a visitor can do with it. A member has it where the left panel was. */
+/** Whose family this is, the way back, and what a visitor can do with it. */
 function VisitBar({ family }: { family: PublicFamily }) {
   const { t } = useLang()
   const { me } = useMe()
-  const { rail } = useDesk()
   const start = useStartDialog()
   const favorites = useFavorites()
-  const beside = useScreen() === 'desktop' && me
   const name = familyName(family.name, t)
   const kind = family.example ? t('example family, shown read-only', 'keluarga contoh, hanya untuk dilihat') : t('shown read-only', 'hanya untuk dilihat')
-  const bar = (
+  return (
     <div className="sample-bar visit">
       <Link className="link" to="/gallery">← {t('Back to the gallery', 'Kembali ke galeri')}</Link>
-      {me && <Link className="link" to="/">{me.family ? t('Back to your journey', 'Kembali ke perjalanan Anda') : t('Back to my missions', 'Kembali ke misi saya')}</Link>}
+      {me && <Link className="link" to={me.family ? '/journey' : '/'}>{me.family ? t('Back to your journey', 'Kembali ke perjalanan Anda') : t('Back to my missions', 'Kembali ke misi saya')}</Link>}
       <span>{me && `${t('You are visiting', 'Anda mengunjungi')} `}<b>{name}</b><span className="dot"> · </span>{kind}</span>
       {me?.family?.id !== family.id && (
         <span className="sample-do">
@@ -80,10 +76,8 @@ function VisitBar({ family }: { family: PublicFamily }) {
           {!me?.family && <button className="btn sm" onClick={() => start.open({ id: family.id, name, missions: family.missions.length > 0 })}>{t('Start with a copy', 'Salin peta ini')}</button>}
         </span>
       )}
-      {me && !beside && <LangSwitch />}
     </div>
   )
-  return beside ? rail && createPortal(bar, rail) : bar
 }
 
 function Tile({ label, children }: { label: string; children: ReactNode }) {

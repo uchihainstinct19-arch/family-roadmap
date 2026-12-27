@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
 import type { Alignment } from '../../shared/alignment.ts'
 import type { PublicFamily, PublicMission } from '../../shared/types.ts'
 import { categoryName, FLAGS, flagInfo } from '../../shared/vocabulary.ts'
+import { yearAndMonth } from '../../shared/years.ts'
 import { useLang } from '../lib/lang.tsx'
 import { AlignmentBox } from './AlignmentBox.tsx'
 import { FlagMark } from './marks.tsx'
@@ -11,7 +13,7 @@ import { MissionFacts } from './MissionFacts.tsx'
 export function MissionDetails({ family, mission: m, step, written, note }: {
   family: PublicFamily; mission: PublicMission; step?: string
   /** What its author gave it, where the partner may see that. */
-  written?: { importance: number; alignment: Alignment }; note?: string
+  written?: { importance: number; alignment: Alignment }; note?: ReactNode
 }) {
   const { t } = useLang()
   return (
@@ -29,7 +31,7 @@ export function MissionDetails({ family, mission: m, step, written, note }: {
             </div>
           ))}
         </div>
-        <p className="quiet">{categoryName(m.category, t)} · {t(`starts in ${m.startYear}`, `mulai ${m.startYear}`)}</p>
+        <p className="quiet">{categoryName(m.category, t)} · {t('starts in', 'mulai')} {yearAndMonth(m.startYear, m.startMonth, t)}</p>
       </section>
       {written && (
         <section>

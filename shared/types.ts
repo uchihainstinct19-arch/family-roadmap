@@ -10,15 +10,16 @@ export type Status = 'planned' | 'active' | 'done' | 'paused'
 /** An automatic name is composed from the joined partners' names in the reader's language. */
 export type FamilyName = { auto: true; names: string[] } | { auto: false; text: string }
 export type PublicValue = { id: string; presetKey: string | null; name: string; quadrant: Quadrant | null }
-export type PublicMilestone = { id: string; title: string; after: number; done: boolean }
+/** `month`, from 1 to 12, where someone gave one. */
+export type PublicMilestone = { id: string; title: string; after: number; month?: number | null; done: boolean }
 export type PublicMission = {
   id: string; by: Role; shared: boolean; title: string; description: string; category: string
-  flag: Flag; must: number; want: number; can: number; startYear: number; years: number
+  flag: Flag; must: number; want: number; can: number; startYear: number; startMonth?: number | null; years: number
   status: Status; column: Column; valueIds: string[]; outcome: string; milestones: PublicMilestone[]
 }
 /** A mission as its author writes it. */
 export type WrittenMission = Pick<PublicMission, 'id' | 'title' | 'description' | 'category' | 'flag' | 'must' | 'want' | 'can'
-  | 'startYear' | 'years' | 'valueIds' | 'outcome' | 'milestones' | 'shared' | 'status' | 'column'> & {
+  | 'startYear' | 'startMonth' | 'years' | 'valueIds' | 'outcome' | 'milestones' | 'shared' | 'status' | 'column'> & {
   importance: number; submitted: boolean
   /** Its place among the others, and on the board of priorities. */
   position: number; movedBy: Role | null

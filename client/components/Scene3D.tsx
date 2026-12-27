@@ -18,7 +18,7 @@ type Props = {
   onReady(): void
 }
 
-const COLOR: Record<Flag, string> = { must: '--terracotta', want: '--lavender', can: '--sage' }
+const COLOR: Record<Flag, string> = { must: '--must', want: '--want', can: '--can' }
 const RING: Record<Flag, { radius: number; tilt: [number, number]; mark: number }> = {
   must: { radius: 1.35, tilt: [0, 0], mark: 2.4 },
   want: { radius: 2.2, tilt: [0.42, 0.2], mark: 4.1 },
@@ -26,7 +26,14 @@ const RING: Record<Flag, { radius: number; tilt: [number, number]; mark: number 
 }
 const ORBIT = 3.8, FAR = 13.5
 const between = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+/** The color of a token in the theme of this moment, which only an element knows. */
+function token(name: string) {
+  const probe = document.body.appendChild(document.createElement('i'))
+  probe.style.color = `var(${name})`
+  const { color } = getComputedStyle(probe)
+  probe.remove()
+  return color
+}
 
 /** Whether this browser can draw it at all. */
 export function canDraw() {
@@ -36,7 +43,7 @@ export function canDraw() {
   return Boolean(gl)
 }
 
-/** A mission in three rings of clay. */
+/** A mission in three rings. */
 export function Scene3D(props: Props) {
   return (
     <Canvas flat shadows="percentage" frameloop="demand" dpr={[1, 2]} camera={{ fov: 36, position: [0, 0, props.still ? FAR : 19] }}>
@@ -135,7 +142,7 @@ function Model({ weights, flag, places, labels, still, controls, onReady }: Prop
   /** A ball on a ring, held by a stick from the middle. */
   const ball = (i: number, distance: number, angle: number, radius: number, color: string, stick: number) => (
     <group key={i} rotation-z={angle}>
-      {stick > 0 && <mesh position-x={distance / 2} rotation-z={Math.PI / 2} castShadow><cylinderGeometry args={[stick, stick, distance, 8]} /><Clay color="--sand" /></mesh>}
+      {stick > 0 && <mesh position-x={distance / 2} rotation-z={Math.PI / 2} castShadow><cylinderGeometry args={[stick, stick, distance, 8]} /><Clay color="--line-2" /></mesh>}
       <mesh ref={e => { points.current[i] = e }} position-x={distance} castShadow receiveShadow><sphereGeometry args={[radius, 32, 24]} /><Clay color={color} /></mesh>
     </group>
   )
@@ -146,7 +153,7 @@ function Model({ weights, flag, places, labels, still, controls, onReady }: Prop
   }
 
   return <>
-    <hemisphereLight args={['#FFFFFF', token('--beige'), 2.5]} />
+    <hemisphereLight args={['#FFFFFF', token('--soft'), 2.5]} />
     <directionalLight position={[-3.5, 6, 12]} intensity={1.3} color="#FFF3DF" castShadow shadow-mapSize={[1024, 1024]} shadow-radius={12} shadow-bias={-0.002}
       shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} />
     <mesh position-z={-4.4} receiveShadow><planeGeometry args={[60, 60]} /><shadowMaterial color="#5C4424" opacity={0.15} /></mesh>
@@ -158,7 +165,7 @@ function Model({ weights, flag, places, labels, still, controls, onReady }: Prop
           <group key={f} rotation={[Math.PI / 2 + tilt[0], 0, tilt[1]]}>
             <mesh castShadow receiveShadow><torusGeometry args={[radius, 0.025 + 0.007 * weights[f], 16, 160]} /><Clay color={COLOR[f]} /></mesh>
             {ball(places.indexOf(f), radius, mark, 0.15, COLOR[f], 0)}
-            {f === flag && spread('value', radius, 0.5, 0.17, '--mustard', 0.018)}
+            {f === flag && spread('value', radius, 0.5, 0.17, '--gold', 0.018)}
           </group>
         )
       })}

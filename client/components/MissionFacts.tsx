@@ -1,15 +1,29 @@
+import { useState } from 'react'
+import { useLocation } from 'react-router'
 import type { PublicFamily, PublicMilestone, PublicMission } from '../../shared/types.ts'
+import { begun } from '../../shared/steps.ts'
 import { statusLabel } from '../../shared/vocabulary.ts'
-import { duration, milestoneYear, progress } from '../../shared/years.ts'
+import { duration, milestoneYear, progress, yearAndMonth } from '../../shared/years.ts'
 import { useLang } from '../lib/lang.tsx'
+import { useMe } from '../lib/me.tsx'
 import { FlagMark, OwnerMark, ValueTags } from './marks.tsx'
+import { useToast } from './Toast.tsx'
 
+/** The two of them tick it off once they plan together. For everyone else it only shows. */
 export function Step({ mission, step }: { mission: PublicMission; step: PublicMilestone }) {
-  const { t } = useLang()
+  const { t } = useLang(), { me, change } = useMe(), toast = useToast(), visiting = useLocation().pathname.startsWith('/f/')
+  /** What was just clicked, until the server has it. */
+  const [mark, setMark] = useState<boolean | null>(null)
+  const family = me?.family, written = family && !visiting && begun(family) ? [...family.written.mine, ...(family.written.partner ?? [])].find(m => m.milestones.some(s => s.id === step.id)) : undefined
+  async function tick(done: boolean) {
+    setMark(done)
+    await change(`/missions/${written!.id}/milestones/${step.id}`, 'PATCH', { done }).catch(() => toast(t('That was not saved. Try again.', 'Belum tersimpan. Coba lagi.')))
+    setMark(null)
+  }
   return (
     <label className="check">
-      <input type="checkbox" checked={step.done} disabled readOnly />
-      <span className="cap">{milestoneYear(mission, step)}</span>
+      <input type="checkbox" checked={mark ?? step.done} disabled={!written || mark !== null} onChange={e => tick(e.target.checked)} />
+      <span className="cap">{yearAndMonth(milestoneYear(mission, step), step.month, t)}</span>
       <span>{step.title || t('Milestone', 'Milestone')}</span>
     </label>
   )

@@ -70,8 +70,8 @@ export const panel = (page: Page) => page.locator('[data-panel]')
 /** The right panel, only while something is selected. */
 export const details = (page: Page) => page.locator('[data-panel][data-open]')
 export const dock = (page: Page) => page.getByRole('navigation', { name: /^(Main|Utama)$/ })
-export const goTo = (page: Page, name: string) => dock(page).getByRole('link', { name, exact: true }).click()
-/** The left panel. A phone keeps it behind the family's name. */
+export const goTo = (page: Page, name: string) => dock(page).getByRole('link', { name: new RegExp(`^${name}( locked)?$`) }).click()
+/** The sidebar. A phone keeps it behind a button. */
 export async function openMenu(page: Page) {
   const button = page.getByRole('button', { name: /^(Menu of|Menu) / }), rail = page.locator('[data-rail]')
   if (await button.isVisible() && !await rail.isVisible()) await button.click()

@@ -6,8 +6,8 @@ import { notify } from './notices.ts'
 
 /** Whoever is writing: their missions belong to their family, or only to them when they have none. */
 export type Writer = { userId: string; familyId: string | null }
-export type MissionPatch = Partial<Pick<WrittenMission, 'title' | 'description' | 'category' | 'startYear' | 'years' | 'flag' | 'must' | 'want' | 'can' | 'importance' | 'outcome' | 'valueIds'>>
-export type MilestonePatch = Partial<{ title: string; after: number; done: boolean }>
+export type MissionPatch = Partial<Pick<WrittenMission, 'title' | 'description' | 'category' | 'startYear' | 'startMonth' | 'years' | 'flag' | 'must' | 'want' | 'can' | 'importance' | 'outcome' | 'valueIds'>>
+export type MilestonePatch = Partial<{ title: string; after: number; month: number | null; done: boolean }>
 /** Null when there is no such mission of theirs. */
 export type Outcome = 'ok' | 'submitted' | 'before' | null
 
@@ -28,10 +28,10 @@ export async function readMissions(
 ): Promise<WrittenMission[]> {
   const { rows } = await db.query(
     `select m.id, m.title, m.description, m.category, m.classification as flag, m.value_must as must, m.value_want as want, m.value_can as can,
-       m.start_year as "startYear", m.years, m.expected_outcome as outcome, m.importance, m.submitted_at is not null as submitted,
+       m.start_year as "startYear", m.start_month as "startMonth", m.years, m.expected_outcome as outcome, m.importance, m.submitted_at is not null as submitted,
        m.shared, m.status, m.priority_column as "column", m.position, m.planned, m.depends_on as "dependsOn", (select role from family_member f where f.user_id = m.moved_by and f.family_id = m.family_id) as "movedBy",
        array(select x.family_value_id from mission_value x join family_value v on v.id = x.family_value_id where x.mission_id = m.id order by v.position, v.id) as "valueIds",
-       coalesce((select json_agg(json_build_object('id', s.id, 'title', s.title, 'after', s.years_after_start, 'done', s.done) order by s.seq)
+       coalesce((select json_agg(json_build_object('id', s.id, 'title', s.title, 'after', s.years_after_start, 'month', s.month, 'done', s.done) order by s.seq)
          from mission_milestone s where s.mission_id = m.id), '[]') as milestones
      from mission m where m.owner_user_id = $1 and m.family_id is not distinct from $2::uuid
        and (not $3 or not exists (select 1 from mission d where d.owner_user_id = $1 and d.family_id = $2 and d.submitted_at is null))
@@ -71,10 +71,12 @@ export const addMission = (pool: pg.Pool, w: Writer): Promise<{ id: string } | '
   const together = await begun(c, w.familyId)
   if (!together && rows.some(m => m.submitted_at)) return 'submitted'
   if (rows.length >= MOST_MISSIONS) return 'full'
+  // Where it would lie among the partner's missions is told only once those can be read.
+  const all = together ? (await c.query('select position from mission where family_id = $1', [w.familyId])).rows : rows
   const { rows: [{ id }] } = await c.query(
     `insert into mission (owner_user_id, family_id, position, start_year, submitted_at)
      values ($1, $2, $3, greatest($4, (select starting_year from family where id = $2)), case when $5 then now() end) returning id`,
-    [w.userId, w.familyId, Math.max(-1, ...rows.map(m => m.position)) + 1, new Date().getFullYear(), together])
+    [w.userId, w.familyId, Math.max(-1, ...all.map(m => m.position)) + 1, new Date().getFullYear(), together])
   if (together) await planChanged(c, w.familyId!)
   return { id }
 })
@@ -84,9 +86,10 @@ export const updateMission = (pool: pg.Pool, userId: string, id: string, p: Miss
     `update mission set title = coalesce($2, title), description = coalesce($3, description), category = coalesce($4, category),
        start_year = coalesce($5, start_year), years = coalesce($6, years), classification = coalesce($7, classification), priority_column = coalesce($8, priority_column),
        value_must = coalesce($9, value_must), value_want = coalesce($10, value_want), value_can = coalesce($11, value_can),
-       importance = coalesce($12, importance), expected_outcome = coalesce($13, expected_outcome)
+       importance = coalesce($12, importance), expected_outcome = coalesce($13, expected_outcome),
+       start_month = case when $14 then $15 else start_month end
      where id = $1`,
-    [id, p.title, p.description, p.category, p.startYear, p.years, p.flag, p.flag && COLUMN[p.flag], p.must, p.want, p.can, p.importance, p.outcome])
+    [id, p.title, p.description, p.category, p.startYear, p.years, p.flag, p.flag && COLUMN[p.flag], p.must, p.want, p.can, p.importance, p.outcome, p.startMonth !== undefined, p.startMonth ?? null])
   if (!p.valueIds) return
   await c.query('delete from mission_value where mission_id = $1', [id])
   // A value the partner has just removed is left out. The lock keeps it from going away between looking and writing.
@@ -112,8 +115,8 @@ export async function addMilestone(pool: pg.Pool, userId: string, id: string): P
 
 export const updateMilestone = (pool: pg.Pool, userId: string, id: string, step: string, p: MilestonePatch): Promise<Outcome> => write(pool, userId, id, async c => {
   const { rowCount } = await c.query(
-    'update mission_milestone set title = coalesce($3, title), years_after_start = coalesce($4, years_after_start), done = coalesce($5, done) where id = $1 and mission_id = $2',
-    [step, id, p.title, p.after, p.done])
+    'update mission_milestone set title = coalesce($3, title), years_after_start = coalesce($4, years_after_start), done = coalesce($5, done), month = case when $6 then $7 else month end where id = $1 and mission_id = $2',
+    [step, id, p.title, p.after, p.done, p.month !== undefined, p.month ?? null])
   // The mission's status follows its milestones.
   if (p.done !== undefined) await c.query(
     `update mission set status = (select case when bool_and(done) then 'done' when bool_or(done) then 'active' else 'planned' end from mission_milestone where mission_id = $1) where id = $1`, [id])

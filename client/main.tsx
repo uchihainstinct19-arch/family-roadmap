@@ -1,7 +1,4 @@
 import '@fontsource-variable/plus-jakarta-sans'
-import '@fontsource/cormorant-garamond/500.css'
-import '@fontsource/cormorant-garamond/600.css'
-import '@fontsource/cormorant-garamond/500-italic.css'
 import './styles/tokens.css'
 import './styles/desk.css'
 import './styles/journey.css'
@@ -19,12 +16,17 @@ import { LangProvider, useLang } from './lib/lang.tsx'
 import { MeProvider, useMe } from './lib/me.tsx'
 import { FamilyPage } from './pages/FamilyPage.tsx'
 import { Gallery } from './pages/Gallery.tsx'
+import { Compare } from './pages/Compare.tsx'
 import { Home } from './pages/Home.tsx'
+import { JourneyPage } from './pages/JourneyPage.tsx'
 import { Join } from './pages/Join.tsx'
 import { Missions } from './pages/Missions.tsx'
 import { MyMissions } from './pages/MyMissions.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 import { OtherStart } from './pages/OtherStart.tsx'
+import { Plan } from './pages/Plan.tsx'
+import { Ready } from './pages/Ready.tsx'
+import { Review } from './pages/Review.tsx'
 import { Step01 } from './pages/Step01.tsx'
 import { Values } from './pages/Values.tsx'
 import { Vision } from './pages/Vision.tsx'
@@ -47,10 +49,12 @@ function App() {
 
   const page = (
     <main id="view" className="view enter canvas" tabIndex={-1} key={pathname}>
+      {loading && <LoadState state="loading" />}
       {failed && <LoadState state="failed" retry={() => { refresh().catch(() => {}) }} />}
       {!loading && !failed && (
         <Routes>
           <Route path="/" element={<Member alone={<MyMissions />}><Home /></Member>} />
+          <Route path="/journey" element={<Member><JourneyPage /></Member>} />
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/f/:id" element={<FamilyPage />} />
           <Route path="/join/:token" element={<Join />} />
@@ -58,6 +62,10 @@ function App() {
           <Route path="/vision" element={<Member><Vision /></Member>} />
           <Route path="/values" element={<Member><Values /></Member>} />
           <Route path="/missions" element={<Member><Missions /></Member>} />
+          <Route path="/ready" element={<Member><Ready /></Member>} />
+          <Route path="/compare" element={<Member><Compare /></Member>} />
+          <Route path="/review" element={<Member><Review /></Member>} />
+          <Route path="/plan" element={<Member><Plan /></Member>} />
           <Route path="/other-start" element={<Member><OtherStart /></Member>} />
           <Route path="*" element={<NotFound />} />
         </Routes>

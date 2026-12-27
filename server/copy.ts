@@ -28,10 +28,10 @@ export async function copyInto(c: pg.PoolClient, family: { id: string; startingY
   for (const [i, m] of source.missions.entries()) {
     const { rows: [row] } = await c.query(
       `insert into mission (owner_user_id, family_id, title, description, category, start_year, years, classification, value_must, value_want, value_can,
-         expected_outcome, priority_column, position)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
-      [userId, family.id, m.title, m.description, m.category, m.startYear + shift, m.years, m.flag, m.must, m.want, m.can, m.outcome, m.column, i])
+         expected_outcome, priority_column, position, start_month)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning id`,
+      [userId, family.id, m.title, m.description, m.category, m.startYear + shift, m.years, m.flag, m.must, m.want, m.can, m.outcome, m.column, i, m.startMonth ?? null])
     for (const v of real(m.valueIds)) await c.query('insert into mission_value values ($1, $2)', [row.id, v])
-    for (const s of m.milestones) await c.query('insert into mission_milestone (mission_id, title, years_after_start) values ($1, $2, $3)', [row.id, s.title, s.after])
+    for (const s of m.milestones) await c.query('insert into mission_milestone (mission_id, title, years_after_start, month) values ($1, $2, $3, $4)', [row.id, s.title, s.after, s.month ?? null])
   }
 }

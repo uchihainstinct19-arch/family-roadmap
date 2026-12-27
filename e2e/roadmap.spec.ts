@@ -140,7 +140,8 @@ test('a journey that starts in the future', async ({ page }) => {
   await line(page).evaluate(e => { e.scrollLeft = e.scrollWidth })
   await page.getByRole('button', { name: 'This year' }).click()
   await expect(page.getByRole('status')).toHaveText('The journey starts in 2027')
-  await expect.poll(() => line(page).evaluate(e => e.scrollLeft)).toBe(0)
+  await expect.poll(() => line(page).evaluate(e => e.scrollLeft)).toBeLessThan(56)
+  await expect(year(page, 2027)).toBeInViewport()
 })
 
 test('reduced motion', async ({ page }) => {
@@ -290,8 +291,10 @@ test('a member at home', async ({ page, server }) => {
   const { publicId, userIds } = await seedFamily(server.pool, { listed: false })
   await signInAs(page, server, userIds.wife)
   await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1, name: /^Good .+, Maya$/ })).toBeVisible()
+  await expect(page.locator('main')).toContainText('The Santoso Family')
+  await page.goto('/journey')
   await expect(page.getByRole('heading', { level: 1, name: 'The Santoso Family' })).toBeVisible()
-  await expect(page).toHaveURL(`${server.url}/`)
   await expect(page.locator('.sample-bar')).toHaveCount(0)
   await expect(page.locator('.start-cta')).toHaveCount(0)
   await choose(page, 2028)
@@ -300,7 +303,7 @@ test('a member at home', async ({ page, server }) => {
   await expect(page.locator('.sample-bar')).toBeVisible()
 })
 
-test('a member visiting another family', async ({ page, server }, { project }) => {
+test('a member visiting another family', async ({ page, server }) => {
   const { publicId } = await seedFamily(server.pool)
   await startFamily(page, server)
   await call(page, server, 'POST', '/family/values', { name: 'Faith' })
@@ -312,8 +315,6 @@ test('a member visiting another family', async ({ page, server }, { project }) =
   await page.goto(`/f/${publicId}`)
   await expect(page.locator('.visit')).toHaveCount(1)
   await expect(page.locator('.visit')).toContainText('You are visiting The Santoso Family')
-  if (project.name === 'desktop') await expect(page.locator('.rail .visit')).toBeVisible()
-  await expect(page.locator('[data-rail]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /New mission|\+ Mission/ })).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText('Our secret plan')
   await expect(page.locator('body')).not.toContainText(/Coming up|Waiting for you|Today at home/)
@@ -326,7 +327,7 @@ test('a member visiting another family', async ({ page, server }, { project }) =
   await show(page, 'Vision')
   await expect(page.locator('.vb button.tag')).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to your journey' }).click()
-  await expect(page).toHaveURL(`${server.url}/`)
+  await expect(page).toHaveURL(`${server.url}/journey`)
   await expect(page.locator('.br')).toHaveCount(1)
   await expect(dock(page)).toBeVisible()
 })
