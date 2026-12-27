@@ -13,7 +13,7 @@ export function useSaved(value: string, save: (text: string) => Promise<boolean>
   /** What the field shows instead of `value`, or null to follow it. */
   const [draft, setDraft] = useState<string | null>(null)
   const [state, setState] = useState<SaveState>('idle')
-  const now = useRef({ text: '', dirty: false, busy: false, focused: false, fresh: true, mounted: true, timer: 0, save })
+  const now = useRef({ text: '', dirty: false, busy: false, focused: false, fresh: true, mounted: true, timer: 0, save, run: Promise.resolve() })
   now.current.save = save
 
   /** Shows the shared value again, unless there is a reason to keep the draft. */
@@ -22,28 +22,35 @@ export function useSaved(value: string, save: (text: string) => Promise<boolean>
     if (!n.focused && !n.dirty && !n.busy && n.fresh) setDraft(null)
   }, [])
 
-  const flush = useCallback(async () => {
+  const send = useCallback(async (): Promise<void> => {
     const n = now.current
-    clearTimeout(n.timer)
-    if (!n.dirty || n.busy) return
     n.dirty = false
     n.busy = true
     setState('saving')
     try {
       n.fresh = await n.save(n.text)
       n.busy = false
-      if (n.dirty) return flush()
+      if (n.dirty) return send()
       setState('saved')
       follow()
     } catch (e) {
       n.busy = false
-      if (n.dirty) return flush()
+      if (n.dirty) return send()
       if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) { setState('refused'); return }
       n.dirty = true
       setState('failed')
-      if (n.mounted) n.timer = window.setTimeout(flush, RETRY)
+      if (n.mounted) n.timer = window.setTimeout(() => flushRef.current(), RETRY)
     }
   }, [follow])
+
+  /** Sends what is waiting, and is done when nothing is on its way any more. */
+  const flush = useCallback((): Promise<void> => {
+    const n = now.current
+    clearTimeout(n.timer)
+    if (n.dirty && !n.busy) n.run = send()
+    return n.run
+  }, [send])
+  const flushRef = useRef(flush)
 
   useEffect(() => { now.current.fresh = true; follow() }, [value, follow])
   useEffect(() => {
@@ -67,7 +74,7 @@ export function useSaved(value: string, save: (text: string) => Promise<boolean>
   }, [flush])
 
   return {
-    text: draft ?? value, state,
+    text: draft ?? value, state, flush,
     onChange(text: string) {
       const n = now.current
       n.text = text

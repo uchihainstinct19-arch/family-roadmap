@@ -21,6 +21,7 @@ import { Home } from './pages/Home.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 import { OtherStart } from './pages/OtherStart.tsx'
 import { Step01 } from './pages/Step01.tsx'
+import { Vision } from './pages/Vision.tsx'
 
 /** Pages of one's own family. Everyone else goes to the gallery. */
 function Member({ children }: { children: ReactNode }) {
@@ -48,6 +49,7 @@ function App() {
             <Route path="/gallery" element={<Gallery />} />
             <Route path="/f/:id" element={<FamilyPage />} />
             <Route path="/family" element={<Member><Step01 /></Member>} />
+            <Route path="/vision" element={<Member><Vision /></Member>} />
             <Route path="/other-start" element={<Member><OtherStart /></Member>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
