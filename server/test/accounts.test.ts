@@ -21,7 +21,7 @@ test('a name and a role are enough', async () => {
   assert.equal(r.status, 201)
   const { id } = await r.json() as { id: string }
   const me = await ana.me()
-  assert.deepEqual(me, { name: 'Ana', email: null, anonymous: true, language: null, family: { id, role: 'wife' }, otherStart: null })
+  assert.deepEqual(me, { name: 'Ana', email: null, anonymous: true, language: null, family: { id, role: 'wife', name: { auto: true, names: ['Ana'] }, members: { wife: { name: 'Ana' }, husband: null } }, otherStart: null })
   const f = await one('select * from family')
   assert.equal(f.name_is_auto, true)
   assert.equal(f.listed_in_gallery, true)

@@ -1,1 +1,61 @@
-document.getElementById('root')!.textContent = 'Family Roadmap'
+import '@fontsource-variable/plus-jakarta-sans'
+import '@fontsource/cormorant-garamond/500.css'
+import '@fontsource/cormorant-garamond/600.css'
+import '@fontsource/cormorant-garamond/500-italic.css'
+import './styles.css'
+import { StrictMode, useEffect, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import { Header } from './components/Header.tsx'
+import { StartCta } from './components/StartCta.tsx'
+import { StartDialogProvider } from './components/StartDialog.tsx'
+import { TabBar } from './components/TabBar.tsx'
+import { ToastProvider } from './components/Toast.tsx'
+import { LangProvider, useLang } from './lib/lang.tsx'
+import { MeProvider, useMe } from './lib/me.tsx'
+import { Gallery } from './pages/Gallery.tsx'
+import { NotFound } from './pages/NotFound.tsx'
+
+/** Pages of one's own family. Everyone else goes to the gallery. */
+function Member({ children }: { children: ReactNode }) {
+  return useMe().me?.family ? children : <Navigate to="/gallery" replace />
+}
+
+function App() {
+  const { t } = useLang()
+  const { me, loading } = useMe()
+  const { pathname } = useLocation()
+  const member = Boolean(me?.family)
+  useEffect(() => { scrollTo(0, 0) }, [pathname])
+  useEffect(() => { document.body.classList.toggle('visitor', !member) }, [member])
+
+  return (
+    <StartDialogProvider>
+      <a className="skip" href="#view">{t('Skip to content', 'Langsung ke isi')}</a>
+      <Header />
+      <main id="view" className="view enter" tabIndex={-1} key={pathname}>
+        {!loading && (
+          <Routes>
+            <Route path="/" element={<Member><p /></Member>} />
+            <Route path="/gallery" element={<Gallery />} />
+            <Route path="/family" element={<Member><p /></Member>} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        )}
+      </main>
+      {!loading && (member ? <TabBar /> : <StartCta />)}
+    </StartDialogProvider>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <LangProvider>
+      <MeProvider>
+        <ToastProvider>
+          <BrowserRouter><App /></BrowserRouter>
+        </ToastProvider>
+      </MeProvider>
+    </LangProvider>
+  </StrictMode>,
+)

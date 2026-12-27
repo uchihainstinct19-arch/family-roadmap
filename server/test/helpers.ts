@@ -7,21 +7,21 @@ import { createPool, migrate } from '../db.ts'
 const TEST_URL = process.env.TEST_DATABASE_URL ?? 'postgres://roadmap:roadmap@127.0.0.1:5435/roadmap_test'
 
 /** An empty test database. Refuses any database whose name does not end in _test. */
-export async function emptyDatabase(): Promise<string> {
-  const name = new URL(TEST_URL).pathname.slice(1)
+export async function emptyDatabase(url = TEST_URL): Promise<string> {
+  const name = new URL(url).pathname.slice(1)
   if (!name.endsWith('_test')) throw new Error(`Refusing to empty "${name}": the test database name must end in _test`)
-  const admin = new URL(TEST_URL)
+  const admin = new URL(url)
   admin.pathname = '/postgres'
   const a = new pg.Client({ connectionString: admin.href })
   await a.connect()
   const found = await a.query('select 1 from pg_database where datname = $1', [name])
   if (!found.rowCount) await a.query(`create database ${pg.escapeIdentifier(name)}`)
   await a.end()
-  const c = new pg.Client({ connectionString: TEST_URL })
+  const c = new pg.Client({ connectionString: url })
   await c.connect()
   await c.query('drop schema public cascade; create schema public')
   await c.end()
-  return TEST_URL
+  return url
 }
 
 export type TestApp = {
