@@ -60,6 +60,8 @@ export function MissionEditor({ mission: m, values, facts, editable, state, note
   const ids = served.value ? served.value.split(',') : []
   const states = [category.state, flag.state, importance.state, served.state]
   const submitted = editable ? undefined : t('These missions are submitted. Reopen them to change this.', 'Misi ini sudah terkirim. Buka kembali untuk mengubahnya.')
+  /** Refused while submitted, and reopened somewhere else since. */
+  const kept = submitted ?? t('Not saved: the missions were submitted when you wrote this. To save it now, select the field and leave it again.', 'Belum tersimpan: misi sudah terkirim saat Anda menulis ini. Untuk menyimpannya sekarang, pilih kolom ini lalu tinggalkan lagi.')
 
   async function addStep() {
     try {
@@ -81,9 +83,9 @@ export function MissionEditor({ mission: m, values, facts, editable, state, note
         </header>
         {note && <p className="lock-note">{note}</p>}
         <fieldset className="all" disabled={!editable}>
-          <SavedField name={name('title')} label={t('Mission title', 'Judul misi')} inputClass="big" maxLength={80} value={m.title} refused={submitted}
+          <SavedField name={name('title')} label={t('Mission title', 'Judul misi')} inputClass="big" maxLength={80} value={m.title} refused={kept}
             placeholder={t('What do you want to see happen?', 'Apa yang ingin Anda wujudkan?')} save={title => save({ title })} />
-          <SavedField name={name('description')} label={t('Description', 'Deskripsi')} rows={3} maxLength={500} value={m.description} refused={submitted}
+          <SavedField name={name('description')} label={t('Description', 'Deskripsi')} rows={3} maxLength={500} value={m.description} refused={kept}
             placeholder={t('Why this matters, in a few sentences', 'Mengapa ini penting, dalam beberapa kalimat')} save={description => save({ description })} />
           <div className="frow">
             <label className="field">
@@ -101,7 +103,7 @@ export function MissionEditor({ mission: m, values, facts, editable, state, note
 
           <h3 className="sec">{t('Classification', 'Klasifikasi')}</h3>
           <div className="cls">
-            {FLAGS.map(f => <FlagRow key={f} flag={f} chosen={flag.value === f} choose={() => flag.choose(f)} name={name(f)} value={m[f]} save={v => save({ [f]: v })} />)}
+            {FLAGS.map(f => <FlagRow key={f} flag={f} chosen={flag.value === f} choose={() => flag.choose(f)} name={name(f)} value={m[f]} refused={submitted} save={v => save({ [f]: v })} />)}
           </div>
 
           <h3 className="sec">{t('Personal importance', 'Kepentingan pribadi')}</h3>
@@ -120,7 +122,7 @@ export function MissionEditor({ mission: m, values, facts, editable, state, note
           </div>
           <SaveNote state={states.find(s => s === 'refused' || s === 'failed') ?? 'idle'} refused={submitted} />
 
-          <SavedField name={name('outcome')} className="gap-top" label={t('Expected outcome', 'Hasil yang diharapkan')} rows={2} maxLength={300} value={m.outcome} refused={submitted}
+          <SavedField name={name('outcome')} className="gap-top" label={t('Expected outcome', 'Hasil yang diharapkan')} rows={2} maxLength={300} value={m.outcome} refused={kept}
             placeholder={t('How will you know it happened?', 'Bagaimana Anda tahu ini sudah tercapai?')} save={outcome => save({ outcome })} />
 
           <h3 className="sec">{t('Milestones', 'Milestone')} <em>{t('optional', 'opsional')}</em></h3>
@@ -147,7 +149,7 @@ export function MissionEditor({ mission: m, values, facts, editable, state, note
 /** An emptied number field means nothing yet, not zero. The server refuses it, and the field says what fits. */
 const whole = (text: string) => (text.trim() ? Number(text) : null)
 
-function FlagRow({ flag, chosen, choose, name, value, save }: { flag: Flag; chosen: boolean; choose(): void; name: string; value: number; save(v: number): Promise<boolean> }) {
+function FlagRow({ flag, chosen, choose, name, value, refused, save }: { flag: Flag; chosen: boolean; choose(): void; name: string; value: number; refused?: string; save(v: number): Promise<boolean> }) {
   const { t } = useLang()
   const { label, question, hint } = flagInfo(flag, t)
   const f = useSaved(name, String(value), v => save(Number(v)))
@@ -159,6 +161,7 @@ function FlagRow({ flag, chosen, choose, name, value, save }: { flag: Flag; chos
         <input type="range" min={0} max={10} value={f.text} onChange={e => f.onChange(e.target.value)} onFocus={f.onFocus} onBlur={f.onBlur} />
         <output>{f.text}</output>
       </label>
+      <SaveNote state={f.state === 'failed' || f.state === 'refused' ? f.state : 'idle'} refused={refused} />
       <p className="quiet">{hint}</p>
     </div>
   )

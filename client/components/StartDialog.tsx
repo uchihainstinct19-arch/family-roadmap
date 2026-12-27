@@ -7,7 +7,7 @@ import { api, ApiError } from '../lib/api.ts'
 import { authClient } from '../lib/auth.ts'
 import { useLang } from '../lib/lang.tsx'
 import { hasLogin, useMe } from '../lib/me.tsx'
-import { flushAll } from '../lib/save.ts'
+import { flushAll, missionHolding } from '../lib/save.ts'
 import { Avatar } from './Avatar.tsx'
 import { SignInOptions } from './SignInOptions.tsx'
 import { useToast } from './Toast.tsx'
@@ -26,6 +26,19 @@ export function useStartDialog(): StartValue {
   return v
 }
 
+/** Takes someone who just signed in to their family. Says where to find what they wrote before that. */
+export function useLanding() {
+  const { t } = useLang()
+  const navigate = useNavigate()
+  const toast = useToast()
+  return (me: Me) => {
+    if (me.otherStart) { navigate('/other-start'); return }
+    if (!me.own.missions.length) { navigate('/'); return }
+    navigate('/missions')
+    toast(t('This login already has a family. Your missions are set aside there, for you to add or delete.', 'Login ini sudah punya keluarga. Misi Anda disisihkan di sana, untuk Anda tambahkan atau hapus.'))
+  }
+}
+
 export function StartDialogProvider({ children }: { children: ReactNode }) {
   const { t } = useLang()
   const { refresh } = useMe()
@@ -33,16 +46,17 @@ export function StartDialogProvider({ children }: { children: ReactNode }) {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const { pathname } = useLocation()
+  const land = useLanding()
   const [open, setOpen] = useState(false)
   const [copy, setCopy] = useState<Source | null>(null)
 
   async function arrive() {
     try {
       const me = await refresh()
-      const wrote = me && me.own.missions.length + me.own.values.length > 0
-      if (!me?.family && !wrote) { setOpen(true); return }
+      if (me?.family) { setOpen(false); land(me); return }
+      if (!me?.own.missions.length && !me?.own.values.length) { setOpen(true); return }
       setOpen(false)
-      navigate(me.family && me.otherStart ? '/other-start' : '/')
+      navigate('/')
     } catch {
       // Signed in, but nothing more is known yet. Home offers to try again.
       setOpen(false)
@@ -84,7 +98,8 @@ function StartDialog({ copy, forgetCopy, onClose }: { copy: Source | null; forge
   const [role, setRole] = useState<Role>('wife')
   const [signingIn, setSigningIn] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<'name' | 'busy' | 'gone' | 'failed' | null>(null)
+  const [error, setError] = useState<'name' | 'busy' | 'gone' | 'failed' | 'unsaved' | null>(null)
+  const [holding, setHolding] = useState('')
   useEffect(() => { if (!dialog.current!.open) dialog.current!.showModal() }, [])
   const signedIn = me && !me.anonymous
   const wrote = Boolean(me && me.own.missions.length + me.own.values.length)
@@ -123,7 +138,14 @@ function StartDialog({ copy, forgetCopy, onClose }: { copy: Source | null; forge
     setError(null)
     try {
       // What was just written has to arrive first, or it would stay behind.
-      if (!await flushAll()) throw new Error('not saved yet')
+      const unsaved = await flushAll(), held = me && missionHolding(me.own.missions, unsaved)
+      if (held) {
+        setHolding(held.title || t('Untitled mission', 'Misi tanpa judul'))
+        setError('unsaved')
+        setBusy(false)
+        return
+      }
+      if (unsaved.some(f => !f.held)) throw new Error('not saved yet')
       await haveAccount()
       await api('/families', 'POST', { name, role, ...(copy && { from: copy.id, language: lang }) })
       await refresh().catch(() => {}) // the family exists; the next page offers to try again
@@ -176,6 +198,7 @@ function StartDialog({ copy, forgetCopy, onClose }: { copy: Source | null; forge
           <p>{t('Your family appears in the gallery. You can hide it at any time.', 'Keluarga Anda tampil di galeri. Anda bisa menyembunyikannya kapan saja.')}</p>
           {error === 'busy' && <p className="warn-line" role="alert">{t('Too many families were started from this connection. Wait ten minutes, then try again.', 'Terlalu banyak keluarga dimulai dari koneksi ini. Tunggu sepuluh menit, lalu coba lagi.')}</p>}
           {error === 'gone' && <p className="warn-line" role="alert">{t('That roadmap is no longer shown, so it cannot be copied. You can still start an empty one.', 'Peta jalan itu tidak ditampilkan lagi, jadi tidak bisa disalin. Anda tetap bisa memulai yang kosong.')}</p>}
+          {error === 'unsaved' && <p className="warn-line" role="alert">{t(`Something in your mission “${holding}” is not saved. Open it, look for the note, then start your family.`, `Ada yang belum tersimpan di misi Anda “${holding}”. Buka misinya, cari catatannya, lalu mulai keluarga Anda.`)}</p>}
           {error === 'failed' && <p className="warn-line" role="alert">{t('Your family could not be created. Check your connection and try again.', 'Keluarga Anda belum bisa dibuat. Periksa koneksi Anda dan coba lagi.')}</p>}
           <p className="btnrow">
             <button className="btn" disabled={busy}>{t('Create my family', 'Buat keluarga saya')}</button>

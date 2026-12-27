@@ -141,3 +141,15 @@ test('without a family there is nowhere to add it', async () => {
   const c = await person()
   assert.deepEqual(await answer(await c.post(`/api/missions/${await mission(c, 'Mine')}/adopt`)), [409, { error: 'no_family' }])
 })
+
+test('signing in to a login without a family puts the same values together', async () => {
+  const before = await person()
+  await mission(before, 'Read together', [await value(before, 'Faith'), await value(before, 'Health')])
+  await before.signInWithCode('ana.values@example.com')
+  const temporary = await person()
+  await mission(temporary, 'See the sea', [await value(temporary, 'iman'), await value(temporary, 'Music')])
+  await temporary.signInWithCode('ana.values@example.com')
+  const { own } = await temporary.me()
+  assert.deepEqual(own.values.map((v: any) => v.name).sort(), ['Faith', 'Health', 'Music'])
+  assert.deepEqual(Object.fromEntries(own.missions.map((m: any) => [m.title, serves(m, own.values)])), { 'Read together': ['Faith', 'Health'], 'See the sea': ['Faith', 'Music'] })
+})

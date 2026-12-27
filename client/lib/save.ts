@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from './api.ts'
+import type { WrittenMission } from '../../shared/types.ts'
 import { useMe } from './me.tsx'
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'failed' | 'refused'
 const PAUSE = 600, RETRY = 5_000
 
 type Field = {
-  key: string; text: string; state: SaveState; timer: number; run: Promise<void>
+  key: string; name: string; text: string; state: SaveState; timer: number; run: Promise<void>
   dirty: boolean; busy: boolean; focused: boolean; mounted: boolean
   /** Whether the newest value could be read back. */
   fresh: boolean
   /** Whether the last try failed, so that closing the page would lose the text. */
   stuck: boolean
+  /** Whether the text was refused as it is, or because the missions are submitted. It stays, and goes again only when someone acts on it. */
+  held: boolean; seen: boolean
+  /** The shared value now, and when this text was begun. */
+  value: string; base: string
   save(text: string): Promise<boolean>
   setDraft(text: string | null): void; setState(state: SaveState): void
 }
@@ -20,11 +25,11 @@ const fields = new Map<string, Field>()
 
 const tell = (f: Field, state: SaveState) => { f.state = state; f.setState(state) }
 /** Shows the shared value again, unless there is a reason to keep the draft. */
-const follow = (f: Field) => { if (!f.focused && !f.dirty && !f.busy && f.fresh) f.setDraft(null) }
-const forgetIfDone = (f: Field) => { if (!f.mounted && !f.dirty && !f.busy && fields.get(f.key) === f) fields.delete(f.key) }
+const follow = (f: Field) => { if (!f.focused && !f.dirty && !f.busy && !f.held && f.fresh) f.setDraft(null) }
+const forgetIfDone = (f: Field) => { if (!f.mounted && !f.dirty && !f.busy && !f.held && fields.get(f.key) === f) fields.delete(f.key) }
 
 async function send(f: Field): Promise<void> {
-  f.dirty = false
+  f.dirty = f.held = false
   f.busy = true
   tell(f, 'saving')
   try {
@@ -38,8 +43,7 @@ async function send(f: Field): Promise<void> {
     if (f.dirty) return send(f)
     f.stuck = !(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429)
     tell(f, f.stuck ? 'failed' : 'refused')
-    // Missions that are submitted can be reopened. The words wait for that, and go with whatever is sent next.
-    if (e instanceof ApiError && e.code === 'submitted') f.dirty = true
+    f.held = e instanceof ApiError && (e.status === 400 || e.code === 'submitted')
     if (f.stuck && fields.get(f.key) === f) {
       f.dirty = true
       f.timer = window.setTimeout(flush, RETRY, f)
@@ -53,18 +57,29 @@ function flush(f: Field): Promise<void> {
   if (f.dirty && !f.busy) f.run = send(f)
   return f.run
 }
-export async function flushAll(): Promise<boolean> {
+/** Sends all that is waiting. Gives what is still not saved, and whether that is because it was refused. */
+export async function flushAll(): Promise<{ name: string; held: boolean }[]> {
   const all = [...fields.values()]
   await Promise.all(all.map(flush))
-  return all.every(f => !f.dirty && !f.busy)
+  return all.filter(f => f.dirty || f.busy || f.held)
 }
+/** After reopening the missions: sends what is on the screen and was refused, unless something newer was saved meanwhile. */
+export function sendHeld() {
+  for (const f of fields.values()) if (f.held && f.mounted && f.value === f.base) f.run = send(f)
+}
+/** The first of these missions that holds something refused. What belonged to a deleted mission or milestone does not count. */
+export const missionHolding = (missions: WrittenMission[], unsaved: { name: string; held: boolean }[]) =>
+  missions.find(m => unsaved.some(f => {
+    const [kind, id, part, step] = f.name.split(' ')
+    return f.held && kind === 'mission' && id === m.id && (!step || m.milestones.some(s => s.id === part))
+  }))
 
 /** Text for one family never ends up in another one that this browser opens later. */
 export function forgetOthers(space: string) {
   for (const [key, f] of fields) {
     if (key.startsWith(`${space}:`)) continue
     clearTimeout(f.timer)
-    f.dirty = false
+    f.dirty = f.held = false
     fields.delete(key)
   }
 }
@@ -85,11 +100,11 @@ addEventListener('beforeunload', e => {
 export function useSaved(name: string, value: string, save: (text: string) => Promise<boolean>) {
   const key = `${useMe().me?.family?.id ?? 'own'}:${name}`
   const [f] = useState<Field>(() => fields.get(key) ?? {
-    key, text: '', state: 'idle', timer: 0, run: Promise.resolve(), dirty: false, busy: false, focused: false, mounted: false, fresh: true, stuck: false,
+    key, name, text: '', value, base: value, held: false, seen: false, state: 'idle', timer: 0, run: Promise.resolve(), dirty: false, busy: false, focused: false, mounted: false, fresh: true, stuck: false,
     save, setDraft() {}, setState() {},
   })
   /** What the field shows instead of `value`, or null to follow it. */
-  const [draft, setDraft] = useState(() => (f.dirty || f.busy ? f.text : null))
+  const [draft, setDraft] = useState(() => (f.dirty || f.busy || f.held ? f.text : null))
   const [state, setState] = useState(f.state)
 
   useEffect(() => { f.save = save })
@@ -101,11 +116,12 @@ export function useSaved(name: string, value: string, save: (text: string) => Pr
       forgetIfDone(f)
     }
   }, [f, key])
-  useEffect(() => { f.fresh = true; follow(f) }, [f, value])
+  useEffect(() => { f.value = value; f.fresh = true; follow(f) }, [f, value])
 
   return {
     text: draft ?? value, state, flush: () => flush(f),
     onChange(text: string) {
+      if (!f.dirty && !f.busy && !f.held) f.base = value
       f.text = text
       f.dirty = true
       setDraft(text)
@@ -115,10 +131,13 @@ export function useSaved(name: string, value: string, save: (text: string) => Pr
     },
     onFocus() {
       f.focused = true
+      f.seen = f.held
       setDraft(d => d ?? value)
     },
     onBlur() {
       f.focused = false
+      // Someone looked at what was refused, and leaves it like that.
+      if (f.held && f.seen) f.dirty = true
       if (f.dirty) flush(f)
       else follow(f)
     },

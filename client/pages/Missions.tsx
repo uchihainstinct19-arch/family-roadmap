@@ -14,7 +14,7 @@ import { useToast } from '../components/Toast.tsx'
 import { ApiError } from '../lib/api.ts'
 import { useLang } from '../lib/lang.tsx'
 import { useFamily, useMe } from '../lib/me.tsx'
-import { flushAll } from '../lib/save.ts'
+import { flushAll, missionHolding, sendHeld } from '../lib/save.ts'
 
 /** Step 03: what each wants for the family, written in private. */
 export function Missions() {
@@ -42,7 +42,11 @@ export function Missions() {
     if (busy) return
     setBusy(true)
     try {
-      if (!await flushAll()) toast(t('Your last words are not saved yet. Try again in a moment.', 'Tulisan terakhir Anda belum tersimpan. Coba lagi sebentar.'))
+      const unsaved = (await flushAll()).filter(f => f.name.startsWith('mission ')), holding = missionHolding(mine, unsaved)
+      if (holding) {
+        setOpen(holding.id)
+        toast(t('Something in this mission is not saved. Look for the note next to it, then submit again.', 'Ada yang belum tersimpan di misi ini. Cari catatan di dekatnya, lalu kirim lagi.'))
+      } else if (unsaved.some(f => !f.held)) toast(t('Your last words are not saved yet. Try again in a moment.', 'Tulisan terakhir Anda belum tersimpan. Coba lagi sebentar.'))
       else {
         await change('/missions/submit', 'POST')
         toast(t('Your missions are submitted', 'Misi Anda sudah terkirim'))
@@ -56,7 +60,7 @@ export function Missions() {
     setBusy(false)
   }
   const reopen = () => change('/missions/reopen', 'POST').then(() => {
-    flushAll()
+    sendHeld()
     toast(t('Your missions are private drafts again', 'Misi Anda kembali menjadi draf pribadi'))
   }, failed)
 

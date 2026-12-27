@@ -6,6 +6,7 @@ import { useLang } from '../lib/lang.tsx'
 import { hasLogin, useMe } from '../lib/me.tsx'
 import { flushAll } from '../lib/save.ts'
 import { SignInOptions } from './SignInOptions.tsx'
+import { useLanding } from './StartDialog.tsx'
 import { useToast } from './Toast.tsx'
 
 /** Attaching a login to a name-only account, or signing out of one that has it. */
@@ -14,6 +15,7 @@ export function KeepPanel() {
   const { me, config, refresh } = useMe()
   const toast = useToast()
   const navigate = useNavigate()
+  const land = useLanding()
   const { hash } = useLocation()
   useEffect(() => { if (hash === '#keep') document.getElementById('keep')?.scrollIntoView() }, [hash])
   if (!me || (me.anonymous && !hasLogin(config))) return null
@@ -22,12 +24,9 @@ export function KeepPanel() {
   async function kept() {
     const me = await refresh().catch(() => null)
     if (!me) return
-    if (me.otherStart) { navigate('/other-start'); return }
-    if (!before && me.family) {
-      navigate('/missions')
-      toast(me.own.missions.length
-        ? t('This login already has a family. Your missions are set aside there, for you to add or delete.', 'Login ini sudah punya keluarga. Misi Anda disisihkan di sana, untuk Anda tambahkan atau hapus.')
-        : t('This login already has a family. You are there now.', 'Login ini sudah punya keluarga. Anda sekarang berada di sana.'))
+    if (me.otherStart || (!before && me.family)) {
+      land(me)
+      if (!me.otherStart && !me.own.missions.length) toast(t('This login already has a family. You are there now.', 'Login ini sudah punya keluarga. Anda sekarang berada di sana.'))
       return
     }
     const moved = me.family?.id !== before && me.notices.find(n => n.type === 'moved')

@@ -1,6 +1,7 @@
 import type pg from 'pg'
 import { tx } from './db.ts'
 import { notify } from './notices.ts'
+import { mergeOwnValues } from './own.ts'
 
 /**
  * Moves everything a name-only account owns to the account the person just signed in with.
@@ -26,6 +27,7 @@ export async function linkAccount(pool: pg.Pool, from: string, to: string): Prom
 
     await c.query('update mission set owner_user_id = $2 where owner_user_id = $1', [from, to])
     await c.query('update family_value set owner_user_id = $2 where owner_user_id = $1', [from, to])
+    await mergeOwnValues(c, to)
     await c.query('update family set created_by = $2 where created_by = $1', [from, to])
     await c.query('update notification set user_id = $2 where user_id = $1', [from, to])
     await c.query('update note set author_id = $2 where author_id = $1', [from, to])

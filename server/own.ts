@@ -47,6 +47,19 @@ export async function bringValues(
   return { added, left }
 }
 
+/** After two accounts became one: of values with the same name the first stays, and serves the missions of the others. */
+export async function mergeOwnValues(c: pg.PoolClient, userId: string): Promise<void> {
+  const { rows } = await c.query<Named & { id: string }>(
+    'select id, preset_key as "presetKey", name from family_value where owner_user_id = $1 order by position, id', [userId])
+  const kept = new Map<string, string>()
+  for (const v of rows) {
+    const first = kept.get(valueKey(v))
+    if (!first) { kept.set(valueKey(v), v.id); continue }
+    await c.query('insert into mission_value select mission_id, $2 from mission_value where family_value_id = $1 on conflict do nothing', [v.id, first])
+    await c.query('delete from family_value where id = $1', [v.id])
+  }
+}
+
 /** Takes everything someone has on their own into the family they start, still as private drafts. */
 export async function bringOwn(c: pg.PoolClient, userId: string, familyId: string): Promise<void> {
   const ids = async (sql: string) => (await c.query<{ id: string }>(sql, [userId])).rows.map(r => r.id)

@@ -184,7 +184,7 @@ button.tag{cursor:pointer;transition:border-color .2s,background .2s,color .2s}b
 .plain li{padding:9px 0;border-bottom:1px solid var(--hair);font-size:14px}.plain.small li{font-size:13.5px;color:var(--ink-2)}.plain b{color:var(--ink);font-weight:700}
 .thread .note{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px;padding:9px 0;border-bottom:1px solid var(--hair)}
 .thread .note>span:nth-child(2){flex:1 1 220px}.thread time,.activity time{font:500 10.5px var(--sans);color:var(--mute);white-space:nowrap}
-.toast{position:fixed;left:50%;bottom:24px;z-index:120;transform:translate(-50%,16px);opacity:0;background:var(--ink);color:#fff;font-size:13px;font-weight:500;padding:10px 16px;border-radius:8px;pointer-events:none;transition:opacity .25s,transform .25s;max-width:calc(100vw - 32px)}
+.toast{position:fixed;inset:auto auto 24px 50%;margin:0;border:0;z-index:120;transform:translate(-50%,16px);opacity:0;background:var(--ink);color:#fff;font-size:13px;font-weight:500;padding:10px 16px;border-radius:8px;pointer-events:none;transition:opacity .25s,transform .25s;max-width:calc(100vw - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* drag and drop */
@@ -658,3 +658,6 @@ legend{padding:0;margin-bottom:6px;font:600 10.5px var(--sans);letter-spacing:.1
 .own-values{margin-top:10px}.own-values .tag{white-space:normal;overflow-wrap:anywhere}.own-values .tag>button{background:none;border:0;margin:-4px -8px -4px 4px;padding:4px 8px;cursor:pointer;color:var(--mute)}.own-values .tag>button:hover{color:var(--ink)}
 .col>.panel+.panel{margin-top:18px}
 .m3d-hint{right:166px}.m3d-labels button.on{z-index:1}
+/* Where it cannot be scrolled with the keyboard or a finger, all of it shows. */
+textarea:disabled{field-sizing:content;resize:none}
+.cls-row .save-note{grid-column:1/-1}
