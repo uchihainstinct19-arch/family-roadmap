@@ -2,11 +2,12 @@ import type { HttpBindings } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
+import { secureHeaders } from 'hono/secure-headers'
 import type pg from 'pg'
 import { readMe } from './account.ts'
 import type { Auth } from './auth.ts'
 import type { Config } from './config.ts'
-import { createFamily } from './families.ts'
+import { createFamily, readFamily, readGallery, readOwnFamily, setListed } from './families.ts'
 
 export type Deps = { config: Config; pool: pg.Pool; auth: Auth }
 type Env = { Bindings: Partial<HttpBindings>; Variables: { userId: string | null } }
@@ -26,6 +27,17 @@ function readName(v: unknown): string | null {
 export function createApp({ config, pool, auth }: Deps) {
   const app = new Hono<Env>()
   const origin = new URL(config.baseUrl).origin
+
+  app.use(secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], objectSrc: ["'none'"], baseUri: ["'none'"], frameAncestors: ["'none'"],
+    },
+  }))
+  // Real names are on these pages. Visitors may open them; search engines should not list them.
+  const noindex = createMiddleware(async (c, next) => { await next(); c.header('X-Robots-Tag', 'noindex') })
+  app.use('/f/*', noindex)
+  app.use('/api/families/*', noindex)
+  app.use('/api/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store') })
 
   app.get('/health', async c => {
     try {
@@ -86,6 +98,27 @@ export function createApp({ config, pool, auth }: Deps) {
     if (body.role !== 'wife' && body.role !== 'husband') return c.json(invalid('role'), 400)
     const { publicId } = await createFamily(pool, c.get('userId'), { name, role: body.role })
     return c.json({ id: publicId }, 201)
+  })
+
+  api.get('/gallery', async c => {
+    const page = await readGallery(pool, c.get('userId'), c.req.query('cursor'))
+    return page ? c.json(page) : c.json(invalid('cursor'), 400)
+  })
+
+  api.get('/families/:id', async c => {
+    const f = await readFamily(pool, c.req.param('id'), c.get('userId'))
+    return f ? c.json(f) : c.json({ error: 'not_found' }, 404)
+  })
+
+  api.get('/family', signedIn, async c => {
+    const f = await readOwnFamily(pool, c.get('userId'))
+    return f ? c.json(f) : c.json({ error: 'not_found' }, 404)
+  })
+
+  api.patch('/family', signedIn, async c => {
+    const body = await readBody(c.req)
+    if (typeof body.listed !== 'boolean') return c.json(invalid('listed'), 400)
+    return await setListed(pool, c.get('userId'), body.listed) ? c.body(null, 204) : c.json({ error: 'not_found' }, 404)
   })
 
   api.delete('/other-start', signedIn, async c => {
