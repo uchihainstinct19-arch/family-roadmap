@@ -35,7 +35,9 @@ export function createApp({ config, pool, auth }: Deps) {
   app.use('/join/*', noindex)
   app.use('/api/families/*', noindex)
   app.use('/api/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store') })
-  app.use('/api/*', bodyLimit({ maxSize: 100 * 1024, onError: c => c.json({ error: 'too_large' }, 413) }))
+  const atMost = (kb: number) => bodyLimit({ maxSize: kb * 1024, onError: c => c.json({ error: 'too_large' }, 413) })
+  const text = atMost(100), picture = atMost(500)
+  app.use('/api/*', (c, next) => (c.req.path === '/api/family/vision/image' ? picture : text)(c, next))
 
   app.get('/health', async c => {
     try {
@@ -148,7 +150,7 @@ export function createApp({ config, pool, auth }: Deps) {
   })
 
   api.use('/family/*', signedIn)
-  api.route('/family', familyRoutes({ pool }))
+  api.route('/family', familyRoutes({ pool, limitUploads: limited(20, 10) }))
 
   api.delete('/other-start/:id', signedIn, async c => {
     await pool.query('delete from family where other_start_of = $1 and public_id = $2', [c.get('userId'), c.req.param('id')])
