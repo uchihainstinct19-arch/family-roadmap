@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
-import { expect, noSidewaysScroll, test, watch } from './fixtures.ts'
+import { seedFamily } from '../server/seed.ts'
+import { expect, noSidewaysScroll, signInAs, test, watch } from './fixtures.ts'
 
 const SANTOSO = '/f/example-santoso'
 const line = (page: Page) => page.getByRole('group', { name: /^Family timeline/ })
@@ -64,6 +65,7 @@ test('zoom and jump', async ({ page }) => {
   await expect(line(page).locator('em', { hasText: 'now' })).toBeInViewport()
   await page.getByRole('button', { name: 'Whole journey' }).click()
   await expect.poll(() => line(page).evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+  await line(page).scrollIntoViewIfNeeded()
   await expect(year(page, 2045).locator('.tl-dot')).toBeInViewport()
 })
 
@@ -157,4 +159,114 @@ test('opening a family by its address', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('nothing here')
   await page.goto('/f/abcdefghjk')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('nothing here')
+})
+
+const drawer = (page: Page) => page.getByRole('dialog')
+const branch = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) })
+
+test('the whole map is there', async ({ page, server }) => {
+  const problems = watch(page, server.url)
+  const { publicId } = await seedFamily(server.pool)
+  await open(page, `/f/${publicId}`)
+  await expect(page.locator('.sample-bar')).toHaveText(/The Santoso Family · shown read-only/)
+  await expect(page.getByRole('heading', { level: 1, name: 'The Santoso Family' })).toBeVisible()
+  await expect(page.getByText('Build a loving family that grows together').first()).toBeVisible()
+  await expect(page.getByText(/^Version 1 · /)).toBeVisible()
+  await expect(page.locator('.tile')).toHaveCount(4)
+  for (const name of ['01—Journey', '02—Connect', '03—Values']) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible()
+  await expect(page.getByText('A plan tells you what to do.')).toBeVisible()
+  await expect(page.getByText('A family map tells you why.')).toBeVisible()
+  expect(await page.content()).not.toContain('PRIVATE-')
+  await noSidewaysScroll(page)
+  expect(problems).toEqual([])
+})
+
+test('connect groups missions by priority', async ({ page }) => {
+  await open(page)
+  for (const [name, count] of [['Must have', 3], ['Could have', 2], ['Want to have', 3], ['Later', 0]] as const) {
+    await expect(branch(page, name).locator('.node em')).toHaveText(String(count))
+    await expect(branch(page, name).getByRole('button')).toHaveCount(count)
+  }
+  await expect(page.getByText('“Does this mission connect to our vision?”')).toBeVisible()
+  // Around the vision on a wide screen; two tiles a row on a tablet; one under the other on a phone.
+  const width = page.viewportSize()!.width
+  await expect.poll(async () => {
+    const [must, could, want] = await Promise.all(['Must have', 'Could have', 'Want to have'].map(async n => (await branch(page, n).boundingBox())!))
+    return [Math.sign(Math.round(could.x - must.x)), Math.sign(Math.round(want.x - must.x))]
+  }).toEqual(width > 940 ? [0, 1] : width > 520 ? [1, 0] : [0, 0])
+})
+
+test('a mission opens read-only', async ({ page }) => {
+  await open(page)
+  const opener = branch(page, 'Must have').getByRole('button', { name: /Be debt-free and secure/ })
+  await opener.click()
+  await expect(drawer(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
+  await expect(drawer(page).locator('.card-meta')).toContainText('MUST')
+  for (const text of ['≈ 3 years', 'Financial Responsibility', 'Emergency fund complete', 'No consumer debt and six months of living costs set aside.']) {
+    await expect(drawer(page).getByText(text, { exact: true })).toBeVisible()
+  }
+  for (const field of await drawer(page).locator('input, textarea, select').all()) await expect(field).toBeDisabled()
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement!.closest('dialog')))).toBe(true)
+  }
+  await noSidewaysScroll(page)
+  await page.keyboard.press('Escape')
+  await expect(drawer(page)).toHaveCount(0)
+  await expect(opener).toBeFocused()
+})
+
+test('Escape closes the mission first, then the year', async ({ page }) => {
+  await open(page)
+  await choose(page, 2028)
+  await panel(page).getByRole('button', { name: 'Raise children who love learning' }).click()
+  await expect(drawer(page).getByRole('heading', { name: 'Raise children who love learning' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(drawer(page)).toHaveCount(0)
+  await expect(panel(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(panel(page).getByRole('heading')).toHaveCount(0)
+})
+
+test('nothing leads into editing', async ({ page, server }) => {
+  const { publicId } = await seedFamily(server.pool)
+  await open(page, `/f/${publicId}`)
+  await choose(page, 2028)
+  const links = await page.locator('main a').evaluateAll(all => all.map(a => a.getAttribute('href')))
+  expect(links).toEqual(['/gallery'])
+})
+
+test('a family with nothing published', async ({ page, server }) => {
+  const problems = watch(page, server.url)
+  const { publicId } = await seedFamily(server.pool, { published: false, partner: false })
+  await open(page, `/f/${publicId}`)
+  await expect(page.getByText('Roadmap in progress')).toBeVisible()
+  await expect(page.getByText('Missions appear here once both partners confirm the roadmap.')).toBeVisible()
+  for (const name of ['Must have', 'Want to have', 'Could have', 'Later']) await expect(branch(page, name)).toContainText('Nothing here yet')
+  await expect(page.locator('.duo b')).toHaveText('Maya')
+  expect(problems).toEqual([])
+})
+
+test('the matrix keeps two columns', async ({ page }) => {
+  await open(page)
+  const box = async (name: string) => (await page.getByRole('region', { name: new RegExp(name) }).boundingBox())!
+  await expect.poll(async () => {
+    const [now, over, share] = await Promise.all([box('Live it now'), box('Build over time'), box('Share the load')])
+    return Math.abs(now.y - over.y) < 1 && over.x > now.x + now.width && Math.abs(share.x - now.x) < 1 && share.y > now.y + now.height
+  }).toBe(true)
+  await expect(page.getByRole('region', { name: /Live it now/ })).toContainText('Togetherness')
+})
+
+test('a member at home', async ({ page, server }) => {
+  const { publicId, userIds } = await seedFamily(server.pool, { listed: false })
+  await signInAs(page, server, userIds.wife)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1, name: 'The Santoso Family' })).toBeVisible()
+  await expect(page).toHaveURL(`${server.url}/`)
+  await expect(page.locator('.sample-bar')).toHaveCount(0)
+  await expect(page.locator('.start-cta')).toHaveCount(0)
+  await choose(page, 2028)
+  await expect(panel(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
+  await page.goto(`/f/${publicId}`)
+  await expect(page.locator('.sample-bar')).toBeVisible()
 })

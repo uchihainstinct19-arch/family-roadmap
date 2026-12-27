@@ -52,3 +52,11 @@ export function watch(page: Page, url: string) {
 
 export const noSidewaysScroll = (page: Page) =>
   expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+
+/** Signs the page's browser in as someone the seed created. */
+export async function signInAs(page: Page, server: Server, userId: string) {
+  const { rows: [{ email }] } = await server.pool.query('select email from "user" where id = $1', [userId])
+  const post = (path: string, data: object) => page.request.post(`${server.url}/api/auth${path}`, { data, headers: { origin: server.url } })
+  await post('/email-otp/send-verification-otp', { email, type: 'sign-in' })
+  expect((await post('/sign-in/email-otp', { email, otp: await server.code(email) })).status()).toBe(200)
+}

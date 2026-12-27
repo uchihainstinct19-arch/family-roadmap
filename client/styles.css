@@ -617,3 +617,13 @@ main:focus{outline:none}
 .tl-scroll{touch-action:pan-x pan-y}
 .tl-detail:not(.open) .tld-clip{visibility:hidden;transition:visibility 0s .55s}
 @media (pointer:coarse){.tl-dot::before{content:"";position:absolute;inset:-12px}}
+
+/* Native dialogs. */
+dialog.drawer{left:auto;max-width:none;max-height:none;height:100dvh;margin:0;padding:0;border-width:0 0 0 1px;color:inherit;visibility:visible;transform:none;transition:none;animation:drawer-in .4s cubic-bezier(.2,.7,.2,1)}
+dialog.drawer .dr{min-height:100%;padding:20px clamp(16px,4vw,28px) 0}
+dialog.drawer .tld-m{font-size:14.5px}dialog.drawer .tld-m h2{font:600 27px/1.15 var(--serif)}
+dialog::backdrop{background:rgba(19,33,60,.22);animation:fadeIn .3s}
+html:has(dialog[open]){overflow:hidden}
+.also .link{text-align:left}
+@keyframes drawer-in{from{transform:translateX(102%)}}
+dialog.drawer .range .bar{flex:1}dialog.drawer .cls{margin-bottom:12px}

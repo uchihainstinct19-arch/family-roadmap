@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { buildTimeline, fitZoom, layoutCaptions, MAX_PX_PER_YEAR, PAD, type TimelineItem } from '../../shared/timeline.ts'
-import type { PublicFamily, T } from '../../shared/types.ts'
+import type { PublicFamily, PublicMission, T } from '../../shared/types.ts'
 import { statusLabel } from '../../shared/vocabulary.ts'
 import { durationShort, progress } from '../../shared/years.ts'
 import { useLang } from '../lib/lang.tsx'
@@ -48,7 +48,7 @@ function loadCurve(load: { count: number }[]): string {
 }
 
 /** The section heading takes the timeline's controls, so it is passed in as a function. */
-export function Timeline({ family, head }: { family: PublicFamily; head(controls: ReactNode): ReactNode }) {
+export function Timeline({ family, head, onMission }: { family: PublicFamily; head(controls: ReactNode): ReactNode; onMission(m: PublicMission): void }) {
   const { t } = useLang()
   const toast = useToast()
   const data = useMemo(() => buildTimeline(family), [family])
@@ -343,7 +343,7 @@ export function Timeline({ family, head }: { family: PublicFamily; head(controls
           {inPanel !== null && (
             <div className="tld-in">
               <i className="tld-caret" ref={caret} />
-              <YearPanel family={family} data={data} year={inPanel} onClose={close} />
+              <YearPanel family={family} data={data} year={inPanel} onMission={onMission} onClose={close} />
             </div>
           )}
         </div>
