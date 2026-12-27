@@ -1,7 +1,8 @@
 import pg from 'pg'
 import { createApp } from '../app.ts'
 import { readConfig } from '../config.ts'
-import { createPool } from '../db.ts'
+import { createAuth, migrateAuth } from '../auth.ts'
+import { createPool, migrate } from '../db.ts'
 
 const TEST_URL = process.env.TEST_DATABASE_URL ?? 'postgres://roadmap:roadmap@127.0.0.1:5435/roadmap_test'
 
@@ -35,10 +36,59 @@ export async function testApp(env: NodeJS.ProcessEnv = {}): Promise<TestApp> {
     DATABASE_URL: await emptyDatabase(),
     BETTER_AUTH_SECRET: 'test-secret-'.repeat(4),
     BETTER_AUTH_URL: 'http://localhost:3300',
+    MAIL_LOG_CODES: 'true',
+    RATE_LIMIT: 'false',
     ...env,
   })
   const pool = createPool(config.databaseUrl)
   const codes = new Map<string, string>()
-  const app = createApp({ config, pool, sendCode: async (to, code) => { codes.set(to, code) } })
+  const auth = createAuth(config, pool, async (to, code) => { codes.set(to, code) })
+  await migrate(pool, () => migrateAuth(auth))
+  const app = createApp({ config, pool, auth })
   return { app, pool, codes, close: () => pool.end() }
+}
+
+/** A browser: keeps its own cookies and sends the app's address as its origin. */
+export function client(t: TestApp, origin: string | null = 'http://localhost:3300') {
+  const jar = new Map<string, string>()
+  async function send(method: string, path: string, body?: unknown) {
+    const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') })
+    if (origin) headers.set('origin', origin)
+    if (body !== undefined) headers.set('content-type', 'application/json')
+    const r = await t.app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+    for (const line of r.headers.getSetCookie()) {
+      const [pair, ...attributes] = line.split(';')
+      const at = pair.indexOf('=')
+      const gone = attributes.some(a => /max-age=0$/i.test(a.trim()))
+      if (gone) jar.delete(pair.slice(0, at))
+      else jar.set(pair.slice(0, at), pair.slice(at + 1))
+    }
+    return r
+  }
+  const self = {
+    get: (path: string) => send('GET', path),
+    post: (path: string, body: unknown = {}) => send('POST', path, body),
+    patch: (path: string, body: unknown) => send('PATCH', path, body),
+    del: (path: string) => send('DELETE', path),
+    me: async () => (await self.get('/api/me')).json() as Promise<any>,
+    async anonymous() {
+      const r = await self.post('/api/auth/sign-in/anonymous')
+      if (!r.ok) throw new Error(`anonymous sign-in: ${r.status} ${await r.text()}`)
+    },
+    async startFamily(name: string, role: string) {
+      await self.anonymous()
+      return self.post('/api/families', { name, role })
+    },
+    async requestCode(email: string) {
+      const r = await self.post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })
+      if (!r.ok) throw new Error(`send code: ${r.status} ${await r.text()}`)
+      return t.codes.get(email)!
+    },
+    enterCode: (email: string, otp: string) => self.post('/api/auth/sign-in/email-otp', { email, otp }),
+    async signInWithCode(email: string) {
+      const r = await self.enterCode(email, await self.requestCode(email))
+      if (!r.ok) throw new Error(`sign in: ${r.status} ${await r.text()}`)
+    },
+  }
+  return self
 }

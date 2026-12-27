@@ -11,6 +11,7 @@ export type Config = {
   facebook?: Keys
   resend?: { apiKey: string; from: string }
   mailLogCodes: boolean
+  rateLimit: boolean
   showExamples: boolean
   onRailway: boolean
 }
@@ -27,6 +28,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   if (new URL(baseUrl).protocol === 'https:') {
     if (env.BETTER_AUTH_SECRET === LOCAL_SECRET) throw new Error('BETTER_AUTH_SECRET is still the local default. Set your own.')
     if (mailLogCodes) throw new Error('MAIL_LOG_CODES prints login codes to the log. Turn it off on a public address.')
+    if (env.RATE_LIMIT === 'false') throw new Error('RATE_LIMIT can be turned off only on a local address.')
   }
   return {
     databaseUrl: env.DATABASE_URL!,
@@ -37,6 +39,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     facebook: keys(env.FACEBOOK_CLIENT_ID, env.FACEBOOK_CLIENT_SECRET),
     resend: env.RESEND_API_KEY && env.MAIL_FROM ? { apiKey: env.RESEND_API_KEY, from: env.MAIL_FROM } : undefined,
     mailLogCodes,
+    rateLimit: env.RATE_LIMIT !== 'false',
     showExamples: env.SHOW_EXAMPLES !== 'false',
     onRailway: Boolean(env.RAILWAY_ENVIRONMENT_ID),
   }

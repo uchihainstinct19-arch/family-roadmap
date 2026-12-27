@@ -8,6 +8,7 @@ create table family (
   starting_year int not null check (starting_year between 1950 and 2150),
   listed_in_gallery boolean not null default true,
   created_by text references "user"(id) on delete set null,
+  created_name text not null default '',
   other_start_of text references "user"(id) on delete cascade,
   created_at timestamptz not null default now()
 );

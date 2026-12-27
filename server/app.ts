@@ -1,13 +1,31 @@
+import type { HttpBindings } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
+import { createMiddleware } from 'hono/factory'
 import type pg from 'pg'
+import { readMe } from './account.ts'
+import type { Auth } from './auth.ts'
 import type { Config } from './config.ts'
+import { createFamily } from './families.ts'
 
-export type SendCode = (to: string, code: string, language: 'en' | 'id') => Promise<void>
-export type Deps = { config: Config; pool: pg.Pool; sendCode: SendCode }
+export type Deps = { config: Config; pool: pg.Pool; auth: Auth }
+type Env = { Bindings: Partial<HttpBindings>; Variables: { userId: string | null } }
 
-export function createApp({ pool }: Deps) {
-  const app = new Hono()
+const readBody = async (req: { json(): Promise<unknown> }): Promise<Record<string, unknown>> => {
+  const body = await req.json().catch(() => null)
+  return body && typeof body === 'object' ? body as Record<string, unknown> : {}
+}
+
+/** The name as typed, without outer spaces, or null when it cannot be used. */
+function readName(v: unknown): string | null {
+  if (typeof v !== 'string') return null
+  const name = v.trim()
+  return name && [...name].length <= 30 && !/\p{Cc}/u.test(name) ? name : null
+}
+
+export function createApp({ config, pool, auth }: Deps) {
+  const app = new Hono<Env>()
+  const origin = new URL(config.baseUrl).origin
 
   app.get('/health', async c => {
     try {
@@ -18,7 +36,65 @@ export function createApp({ pool }: Deps) {
     }
   })
 
-  app.all('/api/*', c => c.json({ error: 'not_found' }, 404))
+  app.all('/api/auth/*', c => {
+    // Rate limits count by address. Only Railway's own proxy may say what that address is.
+    const headers = new Headers(c.req.raw.headers)
+    if (!config.onRailway) headers.set('x-real-ip', c.env?.incoming?.socket.remoteAddress ?? '127.0.0.1')
+    return auth.handler(new Request(c.req.raw, { headers }))
+  })
+
+  const api = new Hono<Env>()
+
+  api.use(async (c, next) => {
+    if (!['GET', 'HEAD'].includes(c.req.method) && c.req.header('origin') !== origin) return c.json({ error: 'wrong_origin' }, 403)
+    const { headers, response } = await auth.api.getSession({ headers: c.req.raw.headers, returnHeaders: true })
+    c.set('userId', response?.user.id ?? null)
+    await next()
+    // Using the app renews the session, so its cookie has to be renewed too.
+    for (const cookie of headers?.getSetCookie() ?? []) c.header('set-cookie', cookie, { append: true })
+  })
+
+  const signedIn = createMiddleware<{ Variables: { userId: string } }>(async (c, next) => {
+    if (!c.get('userId')) return c.json({ error: 'sign_in' }, 401)
+    await next()
+  })
+  const invalid = (field: string) => ({ error: 'invalid', field })
+
+  api.get('/config', c => c.json({
+    showExamples: config.showExamples,
+    google: Boolean(config.google),
+    facebook: Boolean(config.facebook),
+    email: Boolean(config.resend || config.mailLogCodes),
+  }))
+
+  api.get('/me', async c => {
+    const userId = c.get('userId')
+    return c.json(userId ? await readMe(pool, userId) : null)
+  })
+
+  api.patch('/me', signedIn, async c => {
+    const body = await readBody(c.req)
+    if (body.language !== 'en' && body.language !== 'id') return c.json(invalid('language'), 400)
+    await pool.query('update "user" set language = $2 where id = $1', [c.get('userId'), body.language])
+    return c.body(null, 204)
+  })
+
+  api.post('/families', signedIn, async c => {
+    const body = await readBody(c.req)
+    const name = readName(body.name)
+    if (!name) return c.json(invalid('name'), 400)
+    if (body.role !== 'wife' && body.role !== 'husband') return c.json(invalid('role'), 400)
+    const { publicId } = await createFamily(pool, c.get('userId'), { name, role: body.role })
+    return c.json({ id: publicId }, 201)
+  })
+
+  api.delete('/other-start', signedIn, async c => {
+    await pool.query('delete from family where other_start_of = $1', [c.get('userId')])
+    return c.body(null, 204)
+  })
+
+  api.all('*', c => c.json({ error: 'not_found' }, 404))
+  app.route('/api', api)
 
   app.use('/assets/*', serveStatic({
     root: './client/dist',

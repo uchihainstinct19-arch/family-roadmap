@@ -1,0 +1,220 @@
+import { after, before, beforeEach, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { client, testApp, type TestApp } from './helpers.ts'
+
+let t: TestApp
+before(async () => { t = await testApp() })
+after(() => t?.close())
+beforeEach(() => t.pool.query('truncate "user", family, verification cascade'))
+
+const one = async (sql: string, args: unknown[] = []) => (await t.pool.query(sql, args)).rows[0]
+const total = async (table: string) => Number((await one(`select count(*) from ${table}`)).count)
+const userId = async () => (await one('select user_id from family_member order by joined_at desc limit 1')).user_id as string
+
+test('nobody is signed in at first', async () => {
+  assert.equal(await client(t).me(), null)
+})
+
+test('a name and a role are enough', async () => {
+  const ana = client(t)
+  const r = await ana.startFamily('Ana', 'wife')
+  assert.equal(r.status, 201)
+  const { id } = await r.json() as { id: string }
+  const me = await ana.me()
+  assert.deepEqual(me, { name: 'Ana', email: null, anonymous: true, language: null, family: { id, role: 'wife' }, otherStart: null })
+  const f = await one('select * from family')
+  assert.equal(f.name_is_auto, true)
+  assert.equal(f.listed_in_gallery, true)
+})
+
+test('starting twice returns the same family', async () => {
+  const ana = client(t)
+  await ana.anonymous()
+  const rs = await Promise.all([1, 2].map(() => ana.post('/api/families', { name: 'Ana', role: 'wife' })))
+  const ids = await Promise.all(rs.map(async r => (await r.json() as any).id))
+  assert.deepEqual(rs.map(r => r.status), [201, 201])
+  assert.equal(ids[0], ids[1])
+  assert.equal(await total('family'), 1)
+})
+
+test('starting a family needs an account', async () => {
+  assert.equal((await client(t).post('/api/families', { name: 'Ana', role: 'wife' })).status, 401)
+})
+
+test('blank or overlong names and unknown roles are refused', async () => {
+  const ana = client(t)
+  await ana.anonymous()
+  const cases: [unknown, string][] = [
+    [{ name: '   ', role: 'wife' }, 'name'], [{ name: 'a'.repeat(31), role: 'wife' }, 'name'],
+    [{ name: 'A\u0000', role: 'wife' }, 'name'], [{ role: 'wife' }, 'name'],
+    [{ name: 'Ana', role: 'child' }, 'role'], [null, 'name'],
+  ]
+  for (const [body, field] of cases) {
+    const r = await ana.post('/api/families', body)
+    assert.equal(r.status, 400, JSON.stringify(body))
+    assert.deepEqual(await r.json(), { error: 'invalid', field })
+  }
+  assert.equal(await total('family'), 0)
+})
+
+test('names are stored as typed', async () => {
+  const zoe = client(t)
+  const name = `Zoë 🌱 <b>O'Neil</b>`
+  await zoe.startFamily(name, 'wife')
+  assert.equal((await zoe.me()).name, name)
+})
+
+test('attaching an email keeps the family', async () => {
+  const ana = client(t)
+  await ana.startFamily('Ana', 'wife')
+  const before = await ana.me()
+  await ana.signInWithCode('ana@example.com')
+  const after = await ana.me()
+  assert.deepEqual(after.family, before.family)
+  assert.equal(after.name, 'Ana')
+  assert.equal(after.anonymous, false)
+  assert.equal(after.email, 'ana@example.com')
+  assert.equal(await total('"user"'), 1)
+})
+
+test('a wrong or expired code changes nothing, and a new one works', async () => {
+  const ana = client(t)
+  await ana.startFamily('Ana', 'wife')
+  const before = await ana.me()
+  const code = await ana.requestCode('ana@example.com')
+  assert.equal((await ana.enterCode('ana@example.com', code === '000000' ? '111111' : '000000')).ok, false)
+  assert.deepEqual(await ana.me(), before)
+
+  const late = await ana.requestCode('ana@example.com')
+  await t.pool.query(`update verification set "expiresAt" = now() - interval '1 minute'`)
+  assert.equal((await ana.enterCode('ana@example.com', late)).ok, false)
+  assert.deepEqual(await ana.me(), before)
+
+  await ana.signInWithCode('ana@example.com')
+  assert.deepEqual((await ana.me()).family, before.family)
+})
+
+test('codes are not stored in readable form', async () => {
+  const ana = client(t)
+  const code = await ana.requestCode('ana@example.com')
+  const { value } = await one('select value from verification')
+  assert.ok(!value.includes(code))
+})
+
+test('signing in elsewhere finds the family', async () => {
+  const laptop = client(t), phone = client(t)
+  await laptop.startFamily('Ana', 'wife')
+  await laptop.signInWithCode('ana@example.com')
+  await phone.signInWithCode('ana@example.com')
+  assert.deepEqual((await phone.me()).family, (await laptop.me()).family)
+})
+
+async function secondStart() {
+  const home = client(t)
+  await home.startFamily('Ana', 'wife')
+  await home.signInWithCode('ana@example.com')
+  const first = (await home.me()).family.id as string
+
+  const other = client(t)
+  await other.startFamily('Ana again', 'wife')
+  const temporary = await userId()
+  const f = await one('select family_id from family_member where user_id = $1', [temporary])
+  const v = await one(`insert into family_value (family_id, preset_key, name) values ($1, 'faith', 'Faith') returning id`, [f.family_id])
+  const m = await one(`insert into mission (owner_user_id, family_id, title, start_year, submitted_at, planned) values ($1, $2, 'Learn to sail', 2027, now(), true) returning id`, [temporary, f.family_id])
+  await t.pool.query('insert into mission_value values ($1, $2)', [m.id, v.id])
+  return { first, other, familyId: f.family_id as string, missionId: m.id as string }
+}
+
+test('an existing family wins over a new start, and nothing is lost', async () => {
+  const { first, other, familyId, missionId } = await secondStart()
+  await other.signInWithCode('ana@example.com')
+  const me = await other.me()
+  assert.equal(me.family.id, first)
+  assert.deepEqual(me.otherStart, { name: { auto: true, names: ['Ana again'] }, description: '' })
+
+  const owner = await one(`select id from "user" where email = 'ana@example.com'`)
+  const m = await one('select * from mission where id = $1', [missionId])
+  assert.equal(m.owner_user_id, owner.id)
+  assert.equal(m.family_id, null)
+  assert.equal(m.submitted_at, null)
+  assert.equal(m.planned, false)
+  const v = await one('select v.* from mission_value mv join family_value v on v.id = mv.family_value_id where mission_id = $1', [missionId])
+  assert.equal(v.preset_key, 'faith')
+  assert.equal(v.owner_user_id, owner.id)
+  assert.equal(v.family_id, null)
+  assert.equal((await one('select listed_in_gallery from family where id = $1', [familyId])).listed_in_gallery, false)
+
+  assert.equal((await other.del('/api/other-start')).status, 204)
+  assert.equal((await other.me()).otherStart, null)
+  assert.equal(await total('family'), 1)
+  assert.equal(await total('mission'), 1)
+  assert.equal(await total('mission_value'), 1)
+})
+
+test('a new start with a partner stays with the partner', async () => {
+  const { other, familyId, missionId } = await secondStart()
+  await t.pool.query(`insert into "user" (id, name, email, "emailVerified") values ('ben', 'Ben', 'ben@example.com', true)`)
+  await t.pool.query(`insert into family_member (family_id, user_id, role, name) values ($1, 'ben', 'husband', 'Ben')`, [familyId])
+  const shared = await one(`insert into mission (owner_user_id, family_id, title, start_year, shared) select owner_user_id, family_id, 'Ours', 2027, true from mission where id = $1 returning id`, [missionId])
+  await other.signInWithCode('ana@example.com')
+
+  assert.equal((await other.me()).otherStart, null)
+  const f = await one('select * from family where id = $1', [familyId])
+  assert.equal(f.listed_in_gallery, true)
+  assert.equal(f.other_start_of, null)
+  const { rows } = await t.pool.query('select user_id from family_member where family_id = $1', [familyId])
+  assert.deepEqual(rows, [{ user_id: 'ben' }])
+  const kept = await one('select * from mission where id = $1', [shared.id])
+  assert.equal(kept.owner_user_id, 'ben')
+  assert.equal(kept.family_id, familyId)
+})
+
+test('writes from another site are refused', async () => {
+  const ana = client(t)
+  await ana.anonymous()
+  for (const origin of ['https://evil.example', null]) {
+    const r = await client(t, origin).post('/api/families', { name: 'Ana', role: 'wife' })
+    assert.equal(r.status, 403, String(origin))
+  }
+})
+
+test('the language is remembered', async () => {
+  const ana = client(t)
+  await ana.startFamily('Ana', 'wife')
+  assert.equal((await ana.patch('/api/me', { language: 'id' })).status, 204)
+  assert.equal((await ana.me()).language, 'id')
+  assert.equal((await ana.patch('/api/me', { language: 'fr' })).status, 400)
+  await ana.signInWithCode('ana@example.com')
+  assert.equal((await ana.me()).language, 'id')
+})
+
+test('sessions last a year', async () => {
+  await client(t).startFamily('Ana', 'wife')
+  const { days } = await one(`select extract(day from "expiresAt" - now())::int as days from session`)
+  assert.ok(days >= 364, String(days))
+})
+
+test('unconfigured logins are off', async () => {
+  const r = await client(t).get('/api/config')
+  assert.deepEqual(await r.json(), { showExamples: true, google: false, facebook: false, email: true })
+})
+
+test('using the app renews the sign-in cookie', async () => {
+  const ana = client(t)
+  await ana.startFamily('Ana', 'wife')
+  assert.equal((await ana.get('/api/me')).headers.get('set-cookie'), null)
+  await t.pool.query(`update session set "expiresAt" = now() + interval '300 days'`)
+  assert.match((await ana.get('/api/me')).headers.get('set-cookie') ?? '', /session_token=.*Max-Age=31536000/)
+})
+
+test('making accounts in bulk is stopped', async () => {
+  const limited = await testApp({ RATE_LIMIT: 'true' })
+  try {
+    const statuses = []
+    for (let i = 0; i < 21; i++) statuses.push((await client(limited).post('/api/auth/sign-in/anonymous')).status)
+    assert.deepEqual([...new Set(statuses.slice(0, 20))], [200])
+    assert.equal(statuses[20], 429)
+  } finally {
+    await limited.close()
+  }
+})

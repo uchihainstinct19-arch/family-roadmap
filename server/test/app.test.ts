@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createPool } from '../db.ts'
 import { createApp } from '../app.ts'
+import { createAuth } from '../auth.ts'
 import { readConfig } from '../config.ts'
 import { testApp, type TestApp } from './helpers.ts'
 
@@ -18,7 +19,7 @@ test('health is good while the database answers', async () => {
 test('health is bad when the database does not answer', async () => {
   const config = readConfig({ DATABASE_URL: 'postgres://x:x@127.0.0.1:1/x', BETTER_AUTH_SECRET: 's'.repeat(32), BETTER_AUTH_URL: 'http://localhost:3300' })
   const pool = createPool(config.databaseUrl)
-  const app = createApp({ config, pool, sendCode: async () => {} })
+  const app = createApp({ config, pool, auth: createAuth(config, pool, async () => {}) })
   assert.equal((await app.request('/health')).status, 503)
   await pool.end()
 })

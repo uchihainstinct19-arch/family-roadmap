@@ -11,6 +11,7 @@ test('names every missing required variable', () => {
 test('refuses the local secret and logged codes on an https address', () => {
   assert.throws(() => readConfig({ ...ok, BETTER_AUTH_SECRET: LOCAL_SECRET }), /BETTER_AUTH_SECRET/)
   assert.throws(() => readConfig({ ...ok, MAIL_LOG_CODES: 'true' }), /MAIL_LOG_CODES/)
+  assert.throws(() => readConfig({ ...ok, RATE_LIMIT: 'false' }), /RATE_LIMIT/)
 })
 
 test('allows both on a local address', () => {
