@@ -10,6 +10,7 @@ import { useMe } from '../lib/me.tsx'
 import { useChoice, useSaved } from '../lib/save.ts'
 import { AlignmentBox } from './AlignmentBox.tsx'
 import { FlagMark } from './marks.tsx'
+import { View3D } from './Mission3D.tsx'
 import { SavedField, SaveNote } from './SavedField.tsx'
 import { useToast } from './Toast.tsx'
 
@@ -135,6 +136,7 @@ export function MissionEditor({ mission: m, values, facts, editable, state, note
 
         <footer className="dr-foot">
           {editable && <button className="link danger" onClick={() => { if (sure) onDelete(); else setSure(true) }}>{sure ? t('Delete for good?', 'Hapus permanen?') : t('Delete mission', 'Hapus misi')}</button>}
+          <View3D mission={m} values={values} />
           <button className="btn sm" onClick={close}>{t('Done', 'Selesai')}</button>
         </footer>
       </div>

@@ -4,6 +4,7 @@ import type { PublicFamily, PublicMission } from '../../shared/types.ts'
 import { categoryName, FLAGS, flagInfo } from '../../shared/vocabulary.ts'
 import { useLang } from '../lib/lang.tsx'
 import { FlagMark } from './marks.tsx'
+import { View3D } from './Mission3D.tsx'
 import { MissionFacts } from './MissionFacts.tsx'
 
 /** One published mission, to read. A native dialog: it holds focus, closes with Escape and gives focus back. */
@@ -38,7 +39,7 @@ export function MissionDrawer({ family, mission: m, onClose }: { family: PublicF
           </div>
           <p className="quiet">{categoryName(m.category, t)} · {t(`starts in ${m.startYear}`, `mulai ${m.startYear}`)}</p>
         </section>
-        <footer className="dr-foot"><button className="btn sm" onClick={close}>{t('Done', 'Selesai')}</button></footer>
+        <footer className="dr-foot"><View3D mission={m} values={family.values} /><button className="btn sm" onClick={close}>{t('Done', 'Selesai')}</button></footer>
       </div>
     </dialog>
   )

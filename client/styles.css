@@ -657,3 +657,4 @@ legend{padding:0;margin-bottom:6px;font:600 10.5px var(--sans);letter-spacing:.1
 .mrow.aside{align-items:flex-start;flex-wrap:wrap}.mrow.aside .mrow-main{flex:1 1 220px;cursor:auto}.mrow.aside .mrow-main:hover .mrow-title{transform:none}
 .own-values{margin-top:10px}.own-values .tag{white-space:normal;overflow-wrap:anywhere}.own-values .tag>button{background:none;border:0;margin:-4px -8px -4px 4px;padding:4px 8px;cursor:pointer;color:var(--mute)}.own-values .tag>button:hover{color:var(--ink)}
 .col>.panel+.panel{margin-top:18px}
+.m3d-hint{right:166px}.m3d-labels button.on{z-index:1}
