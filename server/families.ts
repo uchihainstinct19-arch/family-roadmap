@@ -89,12 +89,6 @@ export async function readFamily(pool: pg.Pool, publicId: string, userId: string
   return (await publicView(pool, rows.map(r => r.id)))[0] ?? null
 }
 
-export async function setListed(pool: pg.Pool, userId: string, listed: boolean): Promise<boolean> {
-  const { rowCount } = await pool.query(
-    'update family set listed_in_gallery = $2 where id = (select family_id from family_member where user_id = $1)', [userId, listed])
-  return Boolean(rowCount)
-}
-
 const PAGE = 24
 export type Gallery = { own: (GalleryCard & { listed: boolean }) | null; cards: GalleryCard[]; next: string | null }
 

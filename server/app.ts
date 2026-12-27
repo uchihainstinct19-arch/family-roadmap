@@ -9,7 +9,8 @@ import { toCard } from '../shared/names.ts'
 import { readMe } from './account.ts'
 import type { Auth } from './auth.ts'
 import type { Config } from './config.ts'
-import { createFamily, readFamily, readGallery, setListed, type Gallery } from './families.ts'
+import { createFamily, readFamily, readGallery, type Gallery } from './families.ts'
+import { familyRoutes } from './family-routes.ts'
 import { invalid, readBody, readName } from './input.ts'
 import { memberView } from './member-view.ts'
 
@@ -105,11 +106,8 @@ export function createApp({ config, pool, auth }: Deps) {
     return f ? c.json(f) : c.json({ error: 'not_found' }, 404)
   })
 
-  api.patch('/family', signedIn, async c => {
-    const body = await readBody(c.req)
-    if (typeof body.listed !== 'boolean') return c.json(invalid('listed'), 400)
-    return await setListed(pool, c.get('userId'), body.listed) ? c.body(null, 204) : c.json({ error: 'not_found' }, 404)
-  })
+  api.use('/family/*', signedIn)
+  api.route('/family', familyRoutes({ pool }))
 
   api.delete('/other-start/:id', signedIn, async c => {
     await pool.query('delete from family where other_start_of = $1 and public_id = $2', [c.get('userId'), c.req.param('id')])
