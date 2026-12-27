@@ -4,11 +4,11 @@ import { CATEGORIES, FLAGS } from '../shared/vocabulary.ts'
 import { invalid, isId, readBody, readIds, readPatch, readText, readYear as readWhole, type Readers } from './input.ts'
 import type { Hub } from './live.ts'
 import {
-  addMilestone, addMission, removeMilestone, removeMission, updateMilestone, updateMission, type MilestonePatch, type MissionPatch, type Outcome, type Writer,
+  addMilestone, addMission, removeMilestone, removeMission, reopenMissions, submitMissions, updateMilestone, updateMission, type MilestonePatch, type MissionPatch, type Outcome, type Writer,
 } from './missions.ts'
 
 const gone = { error: 'not_found' }
-type Env = { Variables: { userId: string; writer: Writer } }
+type Env = { Variables: { userId: string; writer: Writer; tellBoth: boolean } }
 
 const weight = (v: unknown) => readWhole(v, 0, 10) ?? undefined
 const MISSION: Readers<MissionPatch> = {
@@ -39,8 +39,26 @@ export function missionRoutes({ pool, hub }: { pool: pg.Pool; hub: Hub }) {
     c.set('writer', { userId, familyId })
     await next()
     // The partner is not told that a draft changed, only the writer's other pages are.
-    if (c.req.method !== 'GET' && c.res.ok) hub.changed(familyId ?? userId, { only: userId })
+    if (c.req.method !== 'GET' && c.res.ok) hub.changed(familyId ?? userId, c.get('tellBoth') ? {} : { only: userId })
   })
+
+  app.post('/submit', async c => {
+    const { userId, familyId } = c.get('writer')
+    if (!familyId) return c.json({ error: 'no_family' }, 409)
+    const outcome = await submitMissions(pool, { userId, familyId })
+    if (outcome === 'empty') return c.json({ error: outcome }, 409)
+    if (outcome !== 'ok') return c.json({ error: 'untitled', id: outcome.untitled }, 409)
+    c.set('tellBoth', true)
+    return c.body(null, 204)
+  })
+  app.post('/reopen', async c => {
+    const { userId, familyId } = c.get('writer')
+    if (!familyId) return c.json({ error: 'no_family' }, 409)
+    await reopenMissions(pool, { userId, familyId })
+    c.set('tellBoth', true)
+    return c.body(null, 204)
+  })
+
   app.use('/:id/*', async (c, next) => (isId(c.req.param('id')) ? next() : c.json(gone, 404)))
   app.use('/:id/milestones/:step', async (c, next) => (isId(c.req.param('step')) ? next() : c.json(gone, 404)))
 

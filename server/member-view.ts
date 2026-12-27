@@ -7,11 +7,12 @@ import { readMissions } from './missions.ts'
 /** What one partner may see of their own family: everything public, and what only the two of them share. */
 export async function memberView(pool: pg.Pool, userId: string, baseUrl: string): Promise<MemberFamily | null> {
   const { rows: [m] } = await pool.query(
-    `select f.id, f.listed_in_gallery, f.description, f.pending_partner_name, m.role
+    `select f.id, f.listed_in_gallery, f.description, f.pending_partner_name, m.role,
+       (select p.user_id from family_member p where p.family_id = f.id and p.user_id <> $1) as partner_id
      from family_member m join family f on f.id = m.family_id where m.user_id = $1`, [userId])
   if (!m) return null
   const own = async (sql: string) => (await pool.query(sql, [m.id])).rows
-  const [[f], values, [vision], discussion, [invitation], mine] = await Promise.all([
+  const [[f], values, [vision], discussion, [invitation], mine, theirs] = await Promise.all([
     publicView(pool, [m.id]),
     own(`select id, note from family_value where family_id = $1 and note <> ''`),
     own(`select title, statement, horizon_year, value_ids, skipped, agreed_by_wife, agreed_by_husband,
@@ -22,6 +23,7 @@ export async function memberView(pool: pg.Pool, userId: string, baseUrl: string)
     own(`select token, expires_at, case when status = 'pending' and expires_at <= now() then 'expired' else status end as status
          from invitation where family_id = $1 order by created_at desc limit 1`),
     readMissions(pool, { familyId: m.id, ownerId: userId }),
+    m.partner_id ? readMissions(pool, { familyId: m.id, ownerId: m.partner_id, forPartner: true }) : [],
   ])
   const partner = otherRole(m.role)
   const partnerName: string = f.members[partner] ? '' : m.pending_partner_name
@@ -42,6 +44,6 @@ export async function memberView(pool: pg.Pool, userId: string, baseUrl: string)
       image: vision?.image != null ? `/api/family/vision/image?v=${vision.image}` : null,
       discussion: discussion.map(n => ({ id: n.id, by: n.author_role, name: n.name, text: n.text, at: n.created_at.toISOString() })),
     },
-    written: { mine, partner: null },
+    written: { mine, partner: theirs.length ? theirs : null },
   }
 }

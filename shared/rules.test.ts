@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exampleFamilies } from './examples.ts'
-import { familyName, noticeText, toCard, valueName } from './names.ts'
+import { familyName, noticeLink, noticeText, toCard, valueName } from './names.ts'
 import type { FamilyName, T } from './types.ts'
 import { duration, endYear, milestoneYear, progress } from './years.ts'
 
@@ -78,4 +78,15 @@ test('a notice reads well for any number', () => {
   assert.equal(noticeText(joined(1, 0), en), 'Ben joined with 1 mission.')
   assert.equal(noticeText(joined(3, 1), en), 'Ben joined with 3 missions and 1 new value.')
   assert.equal(noticeText(joined(3, 2), id), 'Ben bergabung membawa 3 misi dan 2 nilai baru.')
+})
+
+test('a notice about missions leads to them', () => {
+  const submitted = { type: 'submitted', params: { name: 'Ben', missions: 3 } } as const
+  assert.equal(noticeText(submitted, en), 'Ben submitted 3 missions.')
+  assert.equal(noticeText({ ...submitted, params: { name: 'Ben', missions: 1 } }, en), 'Ben submitted 1 mission.')
+  assert.equal(noticeText(submitted, id), 'Ben mengirim 3 misi.')
+  assert.equal(noticeLink(submitted), '/missions')
+  assert.equal(noticeLink({ type: 'joined', params: { name: 'Ben', missions: 2, values: 0 } }), '/missions')
+  assert.equal(noticeLink({ type: 'joined', params: { name: 'Ben', missions: 0, values: 0 } }), '/family')
+  assert.equal(noticeLink({ type: 'declined', params: {} }), '/family')
 })

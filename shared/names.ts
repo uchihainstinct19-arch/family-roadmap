@@ -51,11 +51,12 @@ export function noticeText(n: Pick<Notice, 'type' | 'params'>, t: T): string {
       `Login itu sudah punya keluarga, jadi Anda sekarang berada di sana. Keluarga yang baru tetap bersama ${n.params.name}.`)
   }
   const { name } = n.params, missions = Number(n.params.missions), values = Number(n.params.values)
-  if (!missions) return t(`${name} joined the family.`, `${name} bergabung dengan keluarga.`)
   const some = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
+  if (n.type === 'submitted') return t(`${name} submitted ${some(missions, 'mission')}.`, `${name} mengirim ${missions} misi.`)
+  if (!missions) return t(`${name} joined the family.`, `${name} bergabung dengan keluarga.`)
   return t(
     `${name} joined with ${some(missions, 'mission')}${values ? ` and ${some(values, 'new value')}` : ''}.`,
     `${name} bergabung membawa ${missions} misi${values ? ` dan ${values} nilai baru` : ''}.`)
 }
 /** The page a notice is about. */
-export const noticeLink = (_n: Pick<Notice, 'type'>) => '/family'
+export const noticeLink = (n: Pick<Notice, 'type' | 'params'>) => (Number(n.params.missions) ? '/missions' : '/family')
