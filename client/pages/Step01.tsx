@@ -8,6 +8,7 @@ import { SavedField } from '../components/SavedField.tsx'
 import { SignInOptions } from '../components/SignInOptions.tsx'
 import { StepStrip } from '../components/StepStrip.tsx'
 import { useToast } from '../components/Toast.tsx'
+import { ValuesEditor } from '../components/ValuesEditor.tsx'
 import { authClient } from '../lib/auth.ts'
 import { useLang } from '../lib/lang.tsx'
 import { hasLogin, useFamily, useMe } from '../lib/me.tsx'
@@ -90,6 +91,7 @@ export function Step01() {
           </div>
         )}
       </div>
+      <ValuesEditor />
       <footer className="page-foot">
         {family.values.length
           ? <Link className="btn" to="/vision">{t('Continue', 'Lanjut')}</Link>
