@@ -1,0 +1,73 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { exampleFamilies } from './examples.ts'
+import { familyName, toCard, valueName } from './names.ts'
+import type { FamilyName, T } from './types.ts'
+import { duration, endYear, milestoneYear, progress } from './years.ts'
+
+const en: T = a => a
+const id: T = (_, b) => b
+
+test('durations, never target years', () => {
+  assert.equal(duration(3, en), '≈ 3 years')
+  assert.equal(duration(1, en), '≈ 1 year')
+  assert.equal(duration(3, id), '± 3 tahun')
+  assert.equal(duration(0, en), 'under a year')
+  assert.equal(duration(0, id), 'kurang dari setahun')
+})
+
+test('years are counted from the start', () => {
+  assert.equal(endYear({ startYear: 2027, years: 3 }), 2030)
+  assert.equal(milestoneYear({ startYear: 2027 }, { after: 1 }), 2028)
+})
+
+test('progress is the share of milestones done', () => {
+  const s = (done: boolean) => ({ id: '', title: '', after: 0, done })
+  assert.equal(progress({ status: 'active', milestones: [s(true), s(false)] }), 0.5)
+  assert.equal(progress({ status: 'done', milestones: [] }), 1)
+  assert.equal(progress({ status: 'active', milestones: [] }), 0)
+})
+
+test('automatic names follow the reader', () => {
+  const n: FamilyName = { auto: true, names: ['Ana', 'Ben'] }
+  assert.equal(familyName(n, en), 'The Ana & Ben Family')
+  assert.equal(familyName(n, id), 'Keluarga Ana & Ben')
+  assert.equal(familyName({ auto: true, names: ['Ana'] }, en), 'The Ana Family')
+  assert.equal(familyName({ auto: false, text: 'Us' }, id), 'Us')
+})
+
+test('preset values translate, typed ones do not', () => {
+  const v = { id: '1', quadrant: null }
+  assert.equal(valueName({ ...v, presetKey: 'faith', name: 'Faith' }, id), 'Iman')
+  assert.equal(valueName({ ...v, presetKey: null, name: 'Humour' }, id), 'Humour')
+})
+
+test('cards show three values, count the rest, fall back to 20 years', () => {
+  const f = exampleFamilies(en)[0]
+  const c = toCard({ ...f, vision: null })
+  assert.equal(c.values.length, 3)
+  assert.equal(c.valueCount, f.values.length)
+  assert.equal(c.horizonYear, f.startingYear + 20)
+  assert.equal(c.missionEnds.length, f.missions.length)
+})
+
+test('card values follow the squares, important ones first', () => {
+  const f = exampleFamilies(en)[0]
+  const mixed = [...f.values].reverse()
+  assert.ok(toCard({ ...f, values: mixed }).values.every(v => v.quadrant === 'do'))
+})
+
+test('examples keep the same ids in both languages', () => {
+  const ids = (t: T) => exampleFamilies(t).flatMap(f => [f.id, ...f.missions.flatMap(m => [m.id, ...m.milestones.map(s => s.id)])])
+  assert.deepEqual(ids(en), ids(id))
+  assert.equal(new Set(ids(en)).size, ids(en).length)
+})
+
+test('examples are complete and point only at their own values', () => {
+  const families = exampleFamilies(id)
+  assert.deepEqual(families.map(f => f.id), ['example-santoso', 'example-wijaya', 'example-hartono', 'example-siregar', 'example-tan'])
+  for (const f of families) {
+    const known = new Set(f.values.map(v => v.id))
+    for (const m of f.missions) assert.ok(m.valueIds.length && m.valueIds.every(v => known.has(v)), m.title)
+  }
+})
