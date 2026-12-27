@@ -62,6 +62,7 @@ test('zoom and jump', async ({ page }) => {
   await expect.poll(() => trackWidth(page)).toBeGreaterThan(before * 1.3)
   await line(page).evaluate(e => { e.scrollLeft = e.scrollWidth })
   await page.getByRole('button', { name: 'This year' }).click()
+  await line(page).scrollIntoViewIfNeeded()
   await expect(line(page).locator('em', { hasText: 'now' })).toBeInViewport()
   await page.getByRole('button', { name: 'Whole journey' }).click()
   await expect.poll(() => line(page).evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)

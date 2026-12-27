@@ -67,8 +67,10 @@ export function buildScene(stage: HTMLElement, labels: HTMLElement[], { weights,
   })
 
   let width = 1, height = 1, distance = FAR, z = still ? FAR : 19, turning = !still, changed = true, frame = 0
-  const sizes = labels.map(l => [l.offsetLeft + l.offsetWidth, l.offsetTop + l.offsetHeight])
+  let sizes: number[][] = []
   const fit = () => {
+    // One more, because these are rounded.
+    sizes = labels.map(l => [l.offsetLeft + l.offsetWidth + 1, l.offsetTop + l.offsetHeight + 1])
     const before = Math.min(1, width / height)
     width = stage.clientWidth || 1
     height = stage.clientHeight || 1
@@ -83,6 +85,8 @@ export function buildScene(stage: HTMLElement, labels: HTMLElement[], { weights,
   fit()
   const resized = new ResizeObserver(fit)
   resized.observe(stage)
+  // A name is wider once its own font is there.
+  document.fonts.ready.then(fit)
 
   const zoom = (by: number) => {
     turning = false
