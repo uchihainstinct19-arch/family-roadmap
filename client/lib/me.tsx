@@ -7,9 +7,13 @@ import { useLang } from './lang.tsx'
 export type AppConfig = { showExamples: boolean; google: boolean; facebook: boolean; email: boolean }
 type MeValue = {
   me: Me | null; config: AppConfig; loading: boolean; failed: boolean
-  refresh(): Promise<void>
+  /** Reads who is here again. Gives null when nobody is, or when the server was not reached. */
+  refresh(): Promise<Me | null>
   chooseLanguage(l: Lang): void
 }
+/** Whether this server offers any way to sign in. */
+export const hasLogin = (c: AppConfig) => c.google || c.facebook || c.email
+
 const MeContext = createContext<MeValue | null>(null)
 const NO_CONFIG: AppConfig = { showExamples: false, google: false, facebook: false, email: false }
 
@@ -22,8 +26,10 @@ export function MeProvider({ children }: { children: ReactNode }) {
       const [me, config] = await Promise.all([api<Me | null>('/me'), api<AppConfig>('/config')])
       if (me?.language) setLang(me.language)
       setState({ me, config, loading: false, failed: false })
+      return me
     } catch {
       setState(s => ({ ...s, loading: false, failed: true }))
+      return null
     }
   }, [])
   useEffect(() => { refresh() }, [refresh])

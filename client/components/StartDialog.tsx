@@ -1,8 +1,144 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
+import type { Me } from '../../server/account.ts'
+import type { Role } from '../../shared/types.ts'
+import { roleLabel } from '../../shared/vocabulary.ts'
+import { api, ApiError } from '../lib/api.ts'
+import { authClient } from '../lib/auth.ts'
+import { useLang } from '../lib/lang.tsx'
+import { hasLogin, useMe } from '../lib/me.tsx'
+import { Avatar } from './Avatar.tsx'
+import { SignInOptions } from './SignInOptions.tsx'
+import { useToast } from './Toast.tsx'
 
-const StartContext = createContext<{ open(): void }>({ open() {} })
-export const useStartDialog = () => useContext(StartContext)
+type StartValue = {
+  open(): void
+  /** Reads who is here after a login, and takes them where they belong. */
+  arrive(): Promise<void>
+}
+const StartContext = createContext<StartValue | null>(null)
+export function useStartDialog(): StartValue {
+  const v = useContext(StartContext)
+  if (!v) throw new Error('useStartDialog needs StartDialogProvider')
+  return v
+}
 
 export function StartDialogProvider({ children }: { children: ReactNode }) {
-  return <StartContext value={{ open() {} }}>{children}</StartContext>
+  const { t } = useLang()
+  const { refresh } = useMe()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [params, setParams] = useSearchParams()
+  const [open, setOpen] = useState(false)
+
+  async function arrive() {
+    const me = await refresh()
+    if (!me?.family) { setOpen(true); return }
+    setOpen(false)
+    navigate(me.otherStart ? '/other-start' : '/')
+  }
+
+  // Google and Facebook send people back to an address with ?login=.
+  const login = params.get('login')
+  useEffect(() => {
+    if (!login) return
+    setParams({}, { replace: true })
+    if (login === 'done') arrive()
+    else toast(t('That login did not work. Try again.', 'Login itu tidak berhasil. Coba lagi.'))
+  }, [login])
+
+  const value = useMemo(() => ({ open: () => setOpen(true), arrive }), [refresh, navigate])
+  return (
+    <StartContext value={value}>
+      {children}
+      {open && <StartDialog onClose={() => setOpen(false)} />}
+    </StartContext>
+  )
+}
+
+function StartDialog({ onClose }: { onClose(): void }) {
+  const { t } = useLang()
+  const { me, config, refresh } = useMe()
+  const { arrive } = useStartDialog()
+  const navigate = useNavigate()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const [name, setName] = useState('')
+  const [role, setRole] = useState<Role>('wife')
+  const [signingIn, setSigningIn] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<'name' | 'failed' | null>(null)
+  useEffect(() => { if (!dialog.current!.open) dialog.current!.showModal() }, [])
+  const signedIn = me && !me.anonymous
+
+  async function create(e: FormEvent) {
+    e.preventDefault()
+    if (busy) return
+    if (!name.trim()) {
+      setError('name')
+      field.current!.focus()
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      // Asked again rather than remembered: an earlier try, or another tab, may have signed in already.
+      if (!await api<Me | null>('/me')) {
+        const { error } = await authClient.signIn.anonymous()
+        if (error) throw error
+      }
+      await api('/families', 'POST', { name, role })
+      await refresh()
+      onClose()
+      navigate('/family')
+    } catch (e) {
+      const nameRefused = e instanceof ApiError && e.field === 'name'
+      setError(nameRefused ? 'name' : 'failed')
+      setBusy(false)
+      if (nameRefused) field.current!.focus()
+    }
+  }
+
+  return (
+    <dialog ref={dialog} className="modal-box small" aria-labelledby="start-title" onClose={onClose}>
+      <p className="kicker">{t('Let’s start yours', 'Ayo mulai milik Anda')}</p>
+      {signingIn && !signedIn ? <>
+        <h2 id="start-title">{t('Open your family roadmap', 'Buka peta jalan keluarga Anda')}</h2>
+        <p>{t('Use the login you kept your roadmap with.', 'Pakai login yang Anda gunakan untuk menyimpan peta jalan.')}</p>
+        <SignInOptions onDone={arrive} />
+        <p className="btnrow"><button className="link" onClick={() => setSigningIn(false)}>{t('Start a new one instead', 'Mulai yang baru saja')}</button></p>
+      </> : <>
+        <h2 id="start-title">{t('Start your family roadmap', 'Mulai peta jalan keluarga Anda')}</h2>
+        {signedIn && <p>{t('There is no family on this login yet. Start one here.', 'Belum ada keluarga pada login ini. Mulai di sini.')}</p>}
+        <form onSubmit={create} noValidate>
+          <label className="field">
+            <span>{t('Your name', 'Nama Anda')}</span>
+            <input
+              ref={field} value={name} onChange={e => setName(e.target.value)} autoFocus autoComplete="given-name" maxLength={30}
+              placeholder={t('First name is enough', 'Nama depan saja cukup')} aria-invalid={error === 'name'} aria-describedby={error === 'name' ? 'name-error' : undefined}
+            />
+          </label>
+          {error === 'name' && <p className="warn-line" id="name-error" role="alert">{t('Type your name to begin.', 'Tulis nama Anda untuk memulai.')}</p>}
+          <fieldset className="field">
+            <legend>{t('I am the', 'Saya adalah')}</legend>
+            <div className="reg-roles">
+              {(['wife', 'husband'] as const).map(r => (
+                <label key={r} className={`reg-role ${role === r ? 'on' : ''}`}>
+                  <input className="sr" type="radio" name="role" checked={role === r} onChange={() => setRole(r)} />
+                  <Avatar role={r} size="lg" label="" /><b>{roleLabel(r, t)}</b>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <p>{t('Your family appears in the gallery. You can hide it at any time.', 'Keluarga Anda tampil di galeri. Anda bisa menyembunyikannya kapan saja.')}</p>
+          {error === 'failed' && <p className="warn-line" role="alert">{t('Your family could not be created. Check your connection and try again.', 'Keluarga Anda belum bisa dibuat. Periksa koneksi Anda dan coba lagi.')}</p>}
+          <p className="btnrow">
+            <button className="btn" disabled={busy}>{t('Create my family', 'Buat keluarga saya')}</button>
+            <button type="button" className="link" onClick={() => dialog.current!.close()}>{t('Keep looking around', 'Lihat-lihat dulu')}</button>
+          </p>
+          {hasLogin(config) && !signedIn && <p className="btnrow"><button type="button" className="link" onClick={() => setSigningIn(true)}>{t('I already have one', 'Saya sudah punya')}</button></p>}
+        </form>
+      </>}
+    </dialog>
+  )
 }

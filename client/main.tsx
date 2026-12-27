@@ -7,6 +7,7 @@ import { StrictMode, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { Header } from './components/Header.tsx'
+import { KeepBanner } from './components/KeepBanner.tsx'
 import { StartCta } from './components/StartCta.tsx'
 import { StartDialogProvider } from './components/StartDialog.tsx'
 import { TabBar } from './components/TabBar.tsx'
@@ -17,6 +18,8 @@ import { FamilyPage } from './pages/FamilyPage.tsx'
 import { Gallery } from './pages/Gallery.tsx'
 import { Home } from './pages/Home.tsx'
 import { NotFound } from './pages/NotFound.tsx'
+import { OtherStart } from './pages/OtherStart.tsx'
+import { Step01 } from './pages/Step01.tsx'
 
 /** Pages of one's own family. Everyone else goes to the gallery. */
 function Member({ children }: { children: ReactNode }) {
@@ -35,13 +38,15 @@ function App() {
     <StartDialogProvider>
       <a className="skip" href="#view">{t('Skip to content', 'Langsung ke isi')}</a>
       <Header />
+      <KeepBanner />
       <main id="view" className="view enter" tabIndex={-1} key={pathname}>
         {!loading && (
           <Routes>
             <Route path="/" element={<Member><Home /></Member>} />
             <Route path="/gallery" element={<Gallery />} />
             <Route path="/f/:id" element={<FamilyPage />} />
-            <Route path="/family" element={<Member><p /></Member>} />
+            <Route path="/family" element={<Member><Step01 /></Member>} />
+            <Route path="/other-start" element={<Member><OtherStart /></Member>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         )}

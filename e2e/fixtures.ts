@@ -4,7 +4,7 @@ import type pg from 'pg'
 import { createPool } from '../server/db.ts'
 import { emptyDatabase } from '../server/test/helpers.ts'
 
-type Server = { url: string; pool: pg.Pool; code(email: string): Promise<string> }
+export type Server = { url: string; pool: pg.Pool; code(email: string): Promise<string> }
 
 export const test = base.extend<{ fresh: void }, { server: Server }>({
   server: [async ({}, use, info) => {
@@ -18,15 +18,19 @@ export const test = base.extend<{ fresh: void }, { server: Server }>({
       },
     })
     let log = ''
+    const seen = new Map<string, number>()
     app.stdout.on('data', d => { log += d })
     app.stderr.on('data', d => { log += d; process.stderr.write(d) })
     await expect.poll(async () => (await fetch(`${url}/health`).catch(() => null))?.status, { timeout: 15_000 }).toBe(200)
     const pool = createPool(database)
     await use({
       url, pool,
+      /** The next code for this address that no test has read yet. */
       async code(email) {
-        const find = () => [...log.matchAll(/login code for (\S+): (\d{6})/g)].filter(m => m[1] === email).at(-1)?.[2]
+        const read = seen.get(email) ?? 0
+        const find = () => [...log.matchAll(/login code for (\S+): (\d{6})/g)].filter(m => m[1] === email)[read]?.[2]
         await expect.poll(find).toBeTruthy()
+        seen.set(email, read + 1)
         return find()!
       },
     })
@@ -35,7 +39,9 @@ export const test = base.extend<{ fresh: void }, { server: Server }>({
   }, { scope: 'worker' }],
   baseURL: async ({ server }, use) => use(server.url),
   fresh: [async ({ server }, use) => {
-    await server.pool.query('truncate "user", family, verification cascade')
+    // The page of the test before may still have a request open, which can deadlock with this.
+    const empty = () => server.pool.query('truncate "user", family, verification cascade')
+    await empty().catch(empty)
     await use()
   }, { auto: true }],
 })

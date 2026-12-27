@@ -627,3 +627,13 @@ html:has(dialog[open]){overflow:hidden}
 .also .link{text-align:left}
 @keyframes drawer-in{from{transform:translateX(102%)}}
 dialog.drawer .range .bar{flex:1}dialog.drawer .cls{margin-bottom:12px}
+dialog.modal-box{margin:auto;color:inherit;max-height:calc(100dvh - 24px)}
+fieldset{border:0;padding:0;margin:0 0 16px;min-width:0}
+legend{padding:0;margin-bottom:6px;font:600 10.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.reg-role:has(:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+.reg-role{position:relative}
+.fact{font:600 23px/1.2 var(--serif);overflow-wrap:anywhere}
+.people li{display:flex;align-items:center;gap:14px;padding:10px 0}.people li>span{display:grid;overflow-wrap:anywhere}
+.signin{margin-top:14px}.signin .quiet{margin-bottom:12px}
+#keep{scroll-margin-top:16px}#keep>.quiet{margin-top:16px}
+.poster,.g-thumb b,.brand-t b,.duo b,.g-who b{overflow-wrap:anywhere}

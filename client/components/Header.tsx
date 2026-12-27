@@ -8,9 +8,10 @@ import { Avatar } from './Avatar.tsx'
 import type { IconName } from './Icon.tsx'
 import { useStartDialog } from './StartDialog.tsx'
 
-/** The member menu. Later phases add Vision, Missions, Values and Settings here. */
+/** The member menu. Later phases add Vision, Missions, Values and Settings. */
 export const memberPages = (t: T): { to: string; label: string; icon: IconName }[] => [
   { to: '/', label: t('Timeline', 'Linimasa'), icon: 'route' },
+  { to: '/family', label: t('Family', 'Keluarga'), icon: 'users' },
   { to: '/gallery', label: t('Gallery', 'Galeri'), icon: 'album' },
 ]
 
