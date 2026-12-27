@@ -3,11 +3,8 @@ import type { MemberFamily, PublicFamily, PublicMilestone, PublicMission, Role, 
 import { otherRole } from './names.ts'
 import { milestoneYear } from './years.ts'
 
-const COLUMN = { must: 'must', want: 'want', can: 'could' } as const
-
 /** A mission as its author wrote it, in the shape of a published one. */
-export const asDraft = (by: Role) => ({ importance: _, submitted: __, ...m }: WrittenMission): PublicMission =>
-  ({ ...m, by, shared: false, status: 'planned', column: COLUMN[m.flag] })
+export const asPublic = (by: Role) => ({ importance: _, submitted: _1, position: _2, movedBy: _3, planned: _4, dependsOn: _5, ...m }: WrittenMission): PublicMission => ({ ...m, by })
 
 /**
  * What a member's own canvas draws: the published roadmap, or until there is one, the missions this member can already
@@ -17,7 +14,7 @@ export function deskFamily(f: MemberFamily): { family: PublicFamily; draft: bool
   if (f.version) return { family: f, draft: false, own: new Set() }
   const { mine, partner } = f.written
   return {
-    family: { ...f, missions: [...mine.map(asDraft(f.role)), ...(partner ?? []).map(asDraft(otherRole(f.role)))] },
+    family: { ...f, missions: [...mine.map(asPublic(f.role)), ...(partner ?? []).map(asPublic(otherRole(f.role)))] },
     draft: true,
     own: new Set(mine.filter(m => !m.submitted).map(m => m.id)),
   }

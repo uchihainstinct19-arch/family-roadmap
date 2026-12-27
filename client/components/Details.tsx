@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useLocation } from 'react-router'
 import { alignment } from '../../shared/alignment.ts'
-import { asDraft, deskFamily } from '../../shared/desk.ts'
+import { asPublic, deskFamily } from '../../shared/desk.ts'
 import { otherRole } from '../../shared/names.ts'
 import { buildTimeline } from '../../shared/timeline.ts'
 import type { PublicFamily } from '../../shared/types.ts'
@@ -71,7 +71,7 @@ function FamilyDetails() {
   if (!theirs) return <Details family={drawn} />
   return (
     <MissionDetails
-      key={theirs.id} family={family} mission={asDraft(by)(theirs)} step={selection?.kind === 'milestone' ? selection.id : undefined}
+      key={theirs.id} family={family} mission={asPublic(by)(theirs)} step={selection?.kind === 'milestone' ? selection.id : undefined}
       written={{ importance: theirs.importance, alignment: alignment(theirs, facts) }}
       note={t(`This mission belongs to ${partner}. You can edit it together once the review begins.`, `Misi ini milik ${partner}. Bisa diubah bersama setelah tinjauan dimulai.`)}
     />

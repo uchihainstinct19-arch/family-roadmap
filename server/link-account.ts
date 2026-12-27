@@ -47,6 +47,9 @@ async function setAside(c: pg.PoolClient, familyId: string, from: string, to: st
     await c.query('update mission set owner_user_id = $3 where family_id = $1 and owner_user_id = $2 and shared', [familyId, from, partner.user_id])
     // Published versions hold the missions of the person who left, so the roadmap comes down.
     await c.query('delete from roadmap_version where family_id = $1', [familyId])
+    // Deciding together starts again with the next partner.
+    await c.query(`update family set review_state = 'before', confirmed_by_wife = false, confirmed_by_husband = false, plan_changed = true where id = $1`, [familyId])
+    await c.query('delete from activity where family_id = $1', [familyId])
     await c.query('update family set listed_in_gallery = false where id = $1', [familyId])
     await notify(c, familyId, 'left', { name: left.name })
     await c.query(`update family_vision set agreed_by_${left.role} = false where family_id = $1`, [familyId])

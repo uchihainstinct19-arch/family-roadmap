@@ -7,16 +7,16 @@ import type { MemberFamily, WrittenMission } from './types.ts'
 const example = exampleFamilies(en => en)[0]
 const written = (id: string, submitted: boolean, over: Partial<WrittenMission> = {}): WrittenMission => ({
   id, title: id, description: '', category: 'home', flag: 'want', must: 1, want: 2, can: 3, startYear: 2027, years: 3,
-  valueIds: [], outcome: '', milestones: [], importance: 3, submitted, ...over,
+  valueIds: [], outcome: '', milestones: [], importance: 3, submitted, shared: false, status: 'planned', column: 'want', position: 0, planned: false, dependsOn: null, movedBy: null, ...over,
 })
 const member = (over: Partial<MemberFamily>): MemberFamily => ({
   ...example, version: null, missions: [], role: 'husband', listed: true, description: '', partnerName: '', notes: {}, invitation: null,
   visionDraft: { title: '', statement: 'Ours', horizonYear: 2045, valueIds: [], skipped: false, agreed: { wife: true, husband: true }, image: null, discussion: [] },
-  written: { mine: [], partner: null }, ...over,
+  written: { mine: [], partner: null }, review: { state: 'before', confirmed: { wife: false, husband: false }, changed: true }, talk: {}, activity: [], ...over,
 })
 
 test('before publishing, a member’s canvas has what they can read', () => {
-  const { family, draft, own } = deskFamily(member({ written: { mine: [written('mine', false, { flag: 'can' }), written('sent', true)], partner: [written('hers', true, { flag: 'must' })] } }))
+  const { family, draft, own } = deskFamily(member({ written: { mine: [written('mine', false, { flag: 'can', column: 'could' }), written('sent', true)], partner: [written('hers', true, { flag: 'must', column: 'must' })] } }))
   assert.equal(draft, true)
   assert.deepEqual(family.missions.map(m => [m.id, m.by, m.column, m.status, m.shared]), [
     ['mine', 'husband', 'could', 'planned', false], ['sent', 'husband', 'want', 'planned', false], ['hers', 'wife', 'must', 'planned', false],
@@ -38,7 +38,7 @@ test('what is waiting', () => {
   assert.deepEqual(waitingFor(member({ ...alone, values: [], invitation: link('pending') })), ['family'])
   assert.deepEqual(waitingFor(member({ ...alone, invitation: link('expired') })), ['invite', 'missions'])
   assert.deepEqual(waitingFor(member({})), ['missions'])
-  assert.deepEqual(waitingFor(member({ written: { mine: [written('a', true)], partner: null } })), [])
+  assert.deepEqual(waitingFor(member({ written: { mine: [written('a', true)], partner: null } })), ['ready'])
 })
 
 test('what comes next', () => {

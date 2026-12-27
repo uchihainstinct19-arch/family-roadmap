@@ -56,6 +56,7 @@ export async function seedFamily(pool: pg.Pool, { listed = true, published = tru
     if (published) {
       await c.query('insert into roadmap_version (family_id, number, published_by, confirmed_by_wife, confirmed_by_husband, snapshot) values ($1, 1, $2, true, true, $3)',
         [familyId, userIds.husband, JSON.stringify(snapshot)])
+      await c.query(`update family set review_state = 'finished', confirmed_by_wife = true, confirmed_by_husband = true, plan_changed = false where id = $1`, [familyId])
     }
   })
   return { publicId, userIds }

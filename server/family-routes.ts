@@ -4,6 +4,7 @@ import { QUADRANTS } from '../shared/vocabulary.ts'
 import { invalid, isId, readBody, readIds, readName, readPatch, readText, readYear, type Readers } from './input.ts'
 import { createInvitation, revokeInvitation } from './invitations.ts'
 import type { Hub } from './live.ts'
+import { reviewRoutes } from './review-routes.ts'
 import { swapRole, updateFamily, type FamilyPatch, type Member } from './setup.ts'
 import { addValue, moveValue, removeValue, writeValueNote } from './values.ts'
 import { addVisionNote, agree, pictureType, readPicture, setPicture, updateVision, type VisionPatch } from './vision.ts'
@@ -118,5 +119,6 @@ export function familyRoutes({ pool, hub, limitUploads }: { pool: pg.Pool; hub: 
 
   app.delete('/vision/image', async c => reply(c, await setPicture(pool, c.get('member'), null)))
 
+  app.route('/review', reviewRoutes(pool))
   return app
 }

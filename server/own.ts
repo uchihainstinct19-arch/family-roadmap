@@ -76,11 +76,12 @@ export const adoptMission = (pool: pg.Pool, w: { userId: string; familyId: strin
   if (!(await c.query('select 1 from mission where id = $1 and owner_user_id = $2 and family_id is null', [id, w.userId])).rowCount) return null
   if (!(await c.query('select 1 from family_value where family_id = $1 limit 1', [w.familyId])).rowCount) return 'locked'
   const { rows: mine } = await c.query('select submitted_at, position from mission where owner_user_id = $1 and family_id = $2', [w.userId, w.familyId])
-  if (mine.some(m => m.submitted_at)) return 'submitted'
+  const { rows: [f] } = await c.query(`select review_state <> 'before' as together from family where id = $1`, [w.familyId])
+  if (!f.together && mine.some(m => m.submitted_at)) return 'submitted'
   if (mine.length >= MOST_MISSIONS) return 'full'
   const { rows: used } = await c.query<{ id: string }>('select family_value_id as id from mission_value where mission_id = $1', [id])
   // A new value among the shared ones would tell the partner something about a private draft.
   const { left } = await bringValues(c, { values: used.map(v => v.id), missions: [id], familyId: w.familyId, add: false })
-  await c.query('update mission set family_id = $2, position = $3 where id = $1', [id, w.familyId, Math.max(-1, ...mine.map(m => m.position)) + 1])
+  await c.query('update mission set family_id = $2, position = $3, submitted_at = case when $4 then now() end where id = $1', [id, w.familyId, Math.max(-1, ...mine.map(m => m.position)) + 1, f.together])
   return { left }
 })

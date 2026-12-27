@@ -27,6 +27,7 @@ const MISSION: Readers<MissionPatch> = {
 const MILESTONE: Readers<MilestonePatch> = {
   title: v => readText(v, 80) ?? undefined,
   after: v => readWhole(v, 0, 80) ?? undefined,
+  done: v => (typeof v === 'boolean' ? v : undefined),
 }
 
 /** What someone does to their own missions, with a family or without. The person is signed in already. */
@@ -35,12 +36,13 @@ export function missionRoutes({ pool, hub }: { pool: pg.Pool; hub: Hub }) {
 
   app.use(async (c, next) => {
     const userId = c.get('userId')
-    const { rows: [m] } = await pool.query('select family_id from family_member where user_id = $1', [userId])
+    const { rows: [m] } = await pool.query(
+      `select m.family_id, f.review_state <> 'before' as together from family_member m join family f on f.id = m.family_id where m.user_id = $1`, [userId])
     const familyId: string | null = m?.family_id ?? null
     c.set('writer', { userId, familyId })
     await next()
-    // The partner is not told that a draft changed, only the writer's other pages are.
-    if (c.req.method !== 'GET' && c.res.ok) hub.changed(familyId ?? userId, c.get('tellBoth') ? {} : { only: userId })
+    // The partner is not told that a draft changed, only the writer's other pages are. In the review there are no drafts.
+    if (c.req.method !== 'GET' && c.res.ok) hub.changed(familyId ?? userId, c.get('tellBoth') || m?.together ? {} : { only: userId })
   })
 
   app.post('/submit', async c => {
@@ -55,7 +57,7 @@ export function missionRoutes({ pool, hub }: { pool: pg.Pool; hub: Hub }) {
   app.post('/reopen', async c => {
     const { userId, familyId } = c.get('writer')
     if (!familyId) return c.json({ error: 'no_family' }, 409)
-    await reopenMissions(pool, { userId, familyId })
+    if (await reopenMissions(pool, { userId, familyId }) === 'reviewing') return c.json({ error: 'reviewing' }, 409)
     c.set('tellBoth', true)
     return c.body(null, 204)
   })

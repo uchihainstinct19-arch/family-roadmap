@@ -33,6 +33,7 @@ test('a mission is written field by field', async () => {
   const blank = {
     id, title: '', description: '', category: 'family', flag: 'want', must: 5, want: 7, can: 5, startYear: year + 1, years: 3,
     valueIds: [], outcome: '', milestones: [], importance: 3, submitted: false,
+    shared: false, status: 'planned', column: 'want', position: 0, planned: false, dependsOn: null, movedBy: null,
   }
   assert.deepEqual(await written(c), [blank])
   const fields = {
@@ -40,8 +41,7 @@ test('a mission is written field by field', async () => {
     valueIds: [value], outcome: 'We hold the keys', importance: 5,
   }
   for (const [k, v] of Object.entries(fields)) assert.equal((await c.patch(`/api/missions/${id}`, { [k]: v })).status, 204, k)
-  assert.deepEqual(await written(c), [{ ...blank, ...fields }])
-  assert.equal((await t.pool.query('select priority_column from mission')).rows[0].priority_column, 'could')
+  assert.deepEqual(await written(c), [{ ...blank, ...fields, column: 'could' }])
   assert.equal((await c.del(`/api/missions/${id}`)).status, 204)
   assert.deepEqual(await written(c), [])
 })

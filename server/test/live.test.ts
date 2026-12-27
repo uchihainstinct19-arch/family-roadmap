@@ -84,6 +84,7 @@ test('a change to a draft reaches only its author', async () => {
   const { userIds } = await seedFamily(t.pool)
   const [wife, husband] = [await signInAs(t, userIds.wife), await signInAs(t, userIds.husband)]
   const [one, two, his] = [await listen(wife), await listen(wife), await listen(husband)]
+  await t.pool.query(`update family set review_state = 'before'`)
   const { rows: [{ id }] } = await t.pool.query('update mission set submitted_at = null where owner_user_id = $1 returning id', [userIds.wife])
   assert.equal((await wife.patch(`/api/missions/${id}`, { title: 'Secret' })).status, 204)
   await wait(200)

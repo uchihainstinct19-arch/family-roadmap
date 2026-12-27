@@ -1,5 +1,5 @@
-import type { FamilyName, GalleryCard, Notice, PublicFamily, PublicValue, Role, T } from './types.ts'
-import { PRESET_VALUES, QUADRANTS } from './vocabulary.ts'
+import type { Activity, Column, FamilyName, GalleryCard, Notice, PublicFamily, PublicValue, Role, T } from './types.ts'
+import { columnInfo, PRESET_VALUES, QUADRANTS } from './vocabulary.ts'
 import { endYear } from './years.ts'
 
 export function familyName(n: FamilyName, t: T): string {
@@ -52,6 +52,9 @@ export function noticeText(n: Pick<Notice, 'type' | 'params'>, t: T): string {
   }
   const { name } = n.params, missions = Number(n.params.missions), values = Number(n.params.values)
   const some = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
+  if (n.type === 'started') return t(`${name} opened the comparison. See your missions side by side.`, `${name} membuka perbandingan. Lihat misi Anda berdampingan.`)
+  if (n.type === 'confirmed') return t(`${name} confirmed the roadmap.`, `${name} menyetujui peta jalan.`)
+  if (n.type === 'published') return t(`${name} published version ${n.params.number} of your roadmap.`, `${name} menerbitkan versi ${n.params.number} peta jalan Anda.`)
   if (n.type === 'submitted') return t(`${name} submitted ${some(missions, 'mission')}.`, `${name} mengirim ${missions} misi.`)
   if (!missions) return t(`${name} joined the family.`, `${name} bergabung dengan keluarga.`)
   return t(
@@ -59,4 +62,18 @@ export function noticeText(n: Pick<Notice, 'type' | 'params'>, t: T): string {
     `${name} bergabung membawa ${missions} misi${values ? ` dan ${values} nilai baru` : ''}.`)
 }
 /** The page a notice is about. */
-export const noticeLink = (n: Pick<Notice, 'type' | 'params'>) => (Number(n.params.missions) ? '/missions' : '/family')
+export const noticeLink = (n: Pick<Notice, 'type' | 'params'>) => ({ started: '/compare', confirmed: '/plan', published: '/' } as Partial<Record<Notice['type'], string>>)[n.type] ?? (Number(n.params.missions) ? '/missions' : '/family')
+
+/** What one of them did, after their name. */
+export const activityText = ({ type, params: { title, other, column, year, number } }: Pick<Activity, 'type' | 'params'>, t: T): string => ({
+  started: t('opened the comparison', 'membuka perbandingan'),
+  finished: t('finished the priority review', 'menyelesaikan tinjauan prioritas'),
+  skipped: t('skipped the priority review', 'melewati tinjauan prioritas'),
+  moved: t(`moved “${title}” to ${column && columnInfo(column as Column, t).title}`, `memindahkan “${title}” ke ${column && columnInfo(column as Column, t).title}`),
+  shared: t(`made “${title}” a shared mission`, `menjadikan “${title}” misi bersama`),
+  combined: t(`combined “${title}” with “${other}”`, `menggabungkan “${title}” dengan “${other}”`),
+  planned: t(`planned “${title}” from ${year}`, `merencanakan “${title}” mulai ${year}`),
+  unplanned: t(`took “${title}” off the plan`, `mengeluarkan “${title}” dari rencana`),
+  confirmed: t('confirmed the roadmap', 'menyetujui peta jalan'),
+  published: t(`published version ${number}`, `menerbitkan versi ${number}`),
+})[type]
