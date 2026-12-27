@@ -54,6 +54,8 @@ export function OwnDetails() {
   }, [known])
 
   if (s?.kind === 'unwritable') return <Unwritable />
+  // The values page fills the panel by itself.
+  if (s?.kind === 'value') return null
   if (own) return <MissionEditor key={own.id} mission={own} step={s?.kind === 'milestone' ? s.id : undefined} />
   if (!family || !known) return null
   return <FamilyDetails />

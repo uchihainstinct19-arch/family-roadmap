@@ -2,13 +2,12 @@ import type { ReactNode } from 'react'
 import { horizonYear } from '../../shared/names.ts'
 import type { PublicFamily } from '../../shared/types.ts'
 import { roleLabel } from '../../shared/vocabulary.ts'
-import { useDesk } from '../lib/desk.tsx'
 import { useLang } from '../lib/lang.tsx'
 import { Avatar } from './Avatar.tsx'
-import { ConnectMap } from './ConnectMap.tsx'
 import { Journey } from './Journey.tsx'
 import { SectionHead } from './SectionHead.tsx'
 import { ValuesMatrix } from './ValuesMatrix.tsx'
+import { VisionBoard } from './VisionBoard.tsx'
 
 function Tile({ label, children }: { label: string; children: ReactNode }) {
   return <div className="tile"><strong>{children}</strong><span>{label}</span></div>
@@ -24,7 +23,6 @@ export function RoadmapState({ family }: { family: PublicFamily }) {
 /** The whole map: journey, connect and values. As a visitor sees it. */
 export function FamilyMap({ family }: { family: PublicFamily }) {
   const { t } = useLang()
-  const { select } = useDesk()
   const { wife, husband } = family.members
   const steps = family.missions.flatMap(m => m.milestones)
   const ahead = Math.max(0, horizonYear(family) - Math.max(new Date().getFullYear(), family.startingYear))
@@ -48,7 +46,7 @@ export function FamilyMap({ family }: { family: PublicFamily }) {
       </Journey>
       <section className="sect">
         <SectionHead number="02" title={t('Connect', 'Hubungkan')} kicker={t('Vision → missions → next step', 'Visi → misi → langkah berikutnya')} />
-        <ConnectMap family={family} onMission={m => select({ kind: 'mission', id: m.id })} />
+        <VisionBoard family={family} />
       </section>
       <section className="sect">
         <SectionHead number="03" title={t('Values', 'Nilai')} kicker={t('Importance × urgency', 'Kepentingan × kemendesakan')} />

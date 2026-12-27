@@ -136,6 +136,7 @@ test('a value’s note that could not be saved is not lost by selecting another 
   await context.setOffline(true)
   await why.fill('Because')
   await expect(page.getByText('Not saved yet. Trying again.')).toBeVisible()
+  await page.keyboard.press('Escape')
   await chip('Love').click()
   await expect(why).toHaveValue('')
   await context.setOffline(false)

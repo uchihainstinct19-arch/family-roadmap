@@ -184,16 +184,16 @@ test('the whole map is there', async ({ page, server }) => {
 test('connect groups missions by priority', async ({ page }) => {
   await open(page)
   for (const [name, count] of [['Must have', 3], ['Could have', 2], ['Want to have', 3], ['Later', 0]] as const) {
-    await expect(branch(page, name).locator('.node em')).toHaveText(String(count))
+    await expect(branch(page, name).getByRole('heading').locator('em')).toHaveText(String(count))
     await expect(branch(page, name).getByRole('button')).toHaveCount(count)
   }
   await expect(page.getByText('“Does this mission connect to our vision?”')).toBeVisible()
-  // Around the vision on a wide screen; two tiles a row on a tablet; one under the other on a phone.
+  // Around the vision, or one under the other on a phone.
   const width = page.viewportSize()!.width
   await expect.poll(async () => {
     const [must, could, want] = await Promise.all(['Must have', 'Could have', 'Want to have'].map(async n => (await branch(page, n).boundingBox())!))
     return [Math.sign(Math.round(could.x - must.x)), Math.sign(Math.round(want.x - must.x))]
-  }).toEqual(width > 940 ? [0, 1] : width > 520 ? [1, 0] : [0, 0])
+  }).toEqual(width > 600 ? [0, 1] : [0, 0])
 })
 
 test('a mission opens read-only', async ({ page }) => {

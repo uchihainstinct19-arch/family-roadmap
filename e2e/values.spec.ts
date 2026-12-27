@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { call, expect, family, joinFamily, noSidewaysScroll, openMenu, otherBrowser, startFamily, test, watch, type Server } from './fixtures.ts'
+import { call, details, expect, family, joinFamily, noSidewaysScroll, openMenu, otherBrowser, startFamily, test, watch, type Server } from './fixtures.ts'
 
 const square = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) })
 const chip = (page: Page, name: string) => page.locator('button.vchip').filter({ hasText: new RegExp(`^${name}$`) })
@@ -168,4 +168,43 @@ test('the note keeps its text when the partner moves the value', async ({ page, 
   await why.pressSequentially(' us')
   await expect.poll(async () => (await family(page, server)).notes[id]).toBe('It holds us')
   await ben.context.close()
+})
+
+test('a value is explained in the panel', async ({ page, server }, { project }) => {
+  await startFamily(page, server)
+  const id = await add(page, server, 'Faith', 'do')
+  await page.goto('/values')
+  await chip(page, 'Faith').click()
+  const why = details(page).getByRole('textbox', { name: 'Why this matters to us' })
+  await why.fill('It holds us')
+  if (project.name === 'tablet') {
+    await page.setViewportSize({ width: 1366, height: 1024 })
+    await expect(why).toBeFocused()
+    await expect(why).toHaveValue('It holds us')
+  }
+  await expect.poll(async () => (await family(page, server)).notes[id]).toBe('It holds us')
+  await details(page).getByRole('button', { name: 'Close' }).click()
+  await expect(details(page)).toHaveCount(0)
+  await expect(chip(page, 'Faith')).toBeFocused()
+  await expect(chip(page, 'Faith')).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('several values are added one after the other', async ({ page, server }) => {
+  await startFamily(page, server)
+  await page.goto('/values')
+  for (const name of ['Faith', 'Love', 'Health']) {
+    await tray(page).getByRole('button', { name: `+ ${name}` }).click()
+    await expect(chip(page, name)).toBeVisible()
+  }
+  await expect.poll(async () => (await family(page, server)).values.length).toBe(3)
+})
+
+test('thirty values with long names fit', async ({ page, server }) => {
+  await startFamily(page, server)
+  for (let i = 10; i < 40; i++) await add(page, server, `${i}${'w'.repeat(38)}`, ['do', 'plan', 'share', 'later', undefined][i % 5])
+  await page.goto('/values')
+  await expect(page.locator('button.vchip')).toHaveCount(30)
+  await noSidewaysScroll(page)
+  await tray(page).getByRole('button', { name: '+ Faith' }).click()
+  await expect(page.locator('.toast')).toHaveText('Thirty values is the most. Remove one to add another.')
 })

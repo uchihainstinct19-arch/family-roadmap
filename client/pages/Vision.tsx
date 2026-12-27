@@ -1,17 +1,21 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { orderValues, otherRole, valueName } from '../../shared/names.ts'
+import { deskFamily } from '../../shared/desk.ts'
+import { otherRole } from '../../shared/names.ts'
 import type { MemberFamily } from '../../shared/types.ts'
+import { Aside } from '../components/desk/Panel.tsx'
 import { PageHead } from '../components/PageHead.tsx'
 import { SavedField, SaveNote } from '../components/SavedField.tsx'
 import { StepStrip } from '../components/StepStrip.tsx'
 import { Thread } from '../components/Thread.tsx'
 import { useToast } from '../components/Toast.tsx'
+import { VisionBoard } from '../components/VisionBoard.tsx'
 import { ApiError } from '../lib/api.ts'
 import { useLang } from '../lib/lang.tsx'
 import { useFamily, useMe } from '../lib/me.tsx'
 import { shrinkPicture } from '../lib/picture.ts'
 import { useSaved } from '../lib/save.ts'
+import { useToggles } from '../lib/toggles.ts'
 
 export function Vision() {
   const { t } = useLang()
@@ -42,20 +46,15 @@ function VisionForm({ family }: { family: MemberFamily }) {
   const wording = useSaved('statement', vision.statement, statement => save({ statement }))
   const written = Boolean(wording.text.trim())
 
+  const [rests, rest] = useToggles('vision', vision.valueIds, valueIds => save({ valueIds }))
+  const { family: drawn, draft, own } = useMemo(() => deskFamily(family), [family])
+  /** Kept here, because turning a tablet moves the discussion to another place. */
+  const note = useState('')
   /** What was just clicked, until the server has it. */
-  const [ids, setIds] = useState<string[] | null>(null)
   const [mark, setMark] = useState<boolean | null>(null)
-  const turn = useRef(0)
   /** The wording on screen when the pointer went down. Leaving the text field can bring in the partner's newer one before the click counts. */
   const seen = useRef<string | null>(null)
-  const valueIds = ids ?? vision.valueIds
 
-  async function toggle(id: string) {
-    const next = valueIds.includes(id) ? valueIds.filter(v => v !== id) : [...valueIds, id], mine = ++turn.current
-    setIds(next)
-    await save({ valueIds: next }).catch(failed)
-    if (mine === turn.current) setIds(null)
-  }
   async function agree(agreed: boolean) {
     const statement = (seen.current ?? wording.text).trim()
     seen.current = null
@@ -84,37 +83,33 @@ function VisionForm({ family }: { family: MemberFamily }) {
 
   const other = otherRole(role), partner = family.members[other]
   return <>
-    <div className="cols wide-left">
-      <div className="col panel">
-        <SavedField name="title" label={t('Vision title', 'Judul visi')} inputClass="big" maxLength={80} value={vision.title} placeholder={t('A short name for it', 'Nama singkat')} save={title => save({ title })} />
-        <label className="field">
-          <span>{t('Vision statement', 'Pernyataan visi')}</span>
-          <textarea className="statement" rows={5} maxLength={600} value={wording.text} onFocus={wording.onFocus} onBlur={wording.onBlur} onChange={e => wording.onChange(e.target.value)}
-            placeholder={t('Build a loving family that grows together, lives with purpose, contributes to others, and creates a meaningful legacy.', 'Membangun keluarga yang penuh kasih, bertumbuh bersama, hidup dengan tujuan, dan meninggalkan warisan yang bermakna.')} />
-          <SaveNote state={wording.state} />
-        </label>
-        <SavedField name="horizonYear" label={t('Horizon year', 'Tahun cakrawala')} className="short" value={String(vision.horizonYear ?? '')} year={{ min: family.startingYear, max: 2150 }}
-          placeholder={String(family.startingYear + 20)} save={year => save({ horizonYear: year ? Number(year) : null })}
-          refused={t(`Choose a year from ${family.startingYear} to 2150.`, `Pilih tahun antara ${family.startingYear} dan 2150.`)} />
-        <h2 className="sec">{t('Values this vision rests on', 'Nilai yang menopang visi ini')}</h2>
-        <div className="tagrow">
-          {orderValues(family.values).map(v => <button key={v.id} className={`tag ${valueIds.includes(v.id) ? 'on' : ''}`} aria-pressed={valueIds.includes(v.id)} onClick={() => toggle(v.id)}>{valueName(v, t)}</button>)}
-        </div>
-        <h2 className="sec">{t('Visual inspiration', 'Inspirasi visual')} <em>{t('optional', 'opsional')}</em></h2>
-        {vision.image
-          ? (
-            <figure className="inspo">
-              <img src={vision.image} alt={t('Visual inspiration for the family vision', 'Inspirasi visual untuk visi keluarga')} />
-              <button className="link" onClick={() => change('/family/vision/image', 'DELETE').catch(failed)}>{t('Remove image', 'Hapus gambar')}</button>
-            </figure>
-          )
-          : (
-            <label className="file">
-              <input type="file" accept="image/*" onChange={choosePicture} />
-              <span>{t('Choose an image', 'Pilih gambar')}</span> <em>{t('A picture that feels like where you are heading. Only the two of you see it.', 'Gambar yang menggambarkan arah tujuan Anda. Hanya Anda berdua yang melihatnya.')}</em>
-            </label>
-          )}
-      </div>
+    <VisionBoard family={drawn} draft={draft} own={own} edit={{ rests, rest, note: <>
+      <SavedField name="title" label={t('Vision title', 'Judul visi')} inputClass="big" maxLength={80} value={vision.title} placeholder={t('A short name for it', 'Nama singkat')} save={title => save({ title })} />
+      <label className="field">
+        <span>{t('Vision statement', 'Pernyataan visi')}</span>
+        <textarea className="statement" rows={5} maxLength={600} value={wording.text} onFocus={wording.onFocus} onBlur={wording.onBlur} onChange={e => wording.onChange(e.target.value)}
+          placeholder={t('Build a loving family that grows together, lives with purpose, contributes to others, and creates a meaningful legacy.', 'Membangun keluarga yang penuh kasih, bertumbuh bersama, hidup dengan tujuan, dan meninggalkan warisan yang bermakna.')} />
+        <SaveNote state={wording.state} />
+      </label>
+      <SavedField name="horizonYear" label={t('Horizon year', 'Tahun cakrawala')} className="short" value={String(vision.horizonYear ?? '')} year={{ min: family.startingYear, max: 2150 }}
+        placeholder={String(family.startingYear + 20)} save={year => save({ horizonYear: year ? Number(year) : null })}
+        refused={t(`Choose a year from ${family.startingYear} to 2150.`, `Pilih tahun antara ${family.startingYear} dan 2150.`)} />
+      <h2 className="sec">{t('Visual inspiration', 'Inspirasi visual')} <em>{t('optional', 'opsional')}</em></h2>
+      {vision.image
+        ? (
+          <figure className="inspo">
+            <img src={vision.image} alt={t('Visual inspiration for the family vision', 'Inspirasi visual untuk visi keluarga')} />
+            <button className="link" onClick={() => change('/family/vision/image', 'DELETE').catch(failed)}>{t('Remove image', 'Hapus gambar')}</button>
+          </figure>
+        )
+        : (
+          <label className="file">
+            <input type="file" accept="image/*" onChange={choosePicture} />
+            <span>{t('Choose an image', 'Pilih gambar')}</span> <em>{t('A picture that feels like where you are heading. Only the two of you see it.', 'Gambar yang menggambarkan arah tujuan Anda. Hanya Anda berdua yang melihatnya.')}</em>
+          </label>
+        )}
+    </> }} />
+    <Aside>
       <div className="col panel">
         <h2 className="sec">{t('Refine it together', 'Sempurnakan bersama')}</h2>
         <label className="check" onPointerDown={() => { seen.current = wording.text }} onKeyDown={() => { seen.current = null }}>
@@ -127,9 +122,9 @@ function VisionForm({ family }: { family: MemberFamily }) {
             ? <p className="ok-line"><i />{partner.name} {t('agrees with this wording.', 'setuju dengan rumusan ini.')}</p>
             : <p className="quiet">{partner.name} {t('has not agreed to this wording yet.', 'belum menyetujui rumusan ini.')}</p>}
         <h2 className="sec">{t('Discussion', 'Diskusi')}</h2>
-        <Thread notes={vision.discussion} add={text => change('/family/vision/notes', 'POST', { text })} />
+        <Thread notes={vision.discussion} draft={note} add={text => change('/family/vision/notes', 'POST', { text })} />
       </div>
-    </div>
+    </Aside>
     <footer className="page-foot">
       {written
         ? <Link className="btn" to="/missions">{t('Continue to your missions', 'Lanjut ke misi Anda')}</Link>

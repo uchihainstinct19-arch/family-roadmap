@@ -3,6 +3,7 @@
 .page{max-width:1140px;margin:0 auto;padding:36px var(--gut) 80px}
 .page.wide{max-width:1360px}
 .page-head{margin-bottom:32px}
+.page>.panel{margin-top:22px}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px clamp(18px,3vw,36px);align-items:start}
 .cols.wide-left{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 .cols.wide-left:has(>:only-child){grid-template-columns:minmax(0,1fr)}
@@ -39,7 +40,7 @@
 .mx-do{background:#EFE2C9}
 .mx-q.drop-on{outline-color:var(--ink)}
 .mx-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.vchip{display:inline-flex;align-items:center;padding:8px 14px;border:0;border-radius:13px;background:linear-gradient(#FCF9F2,#EFE7D8);box-shadow:var(--raise);font:700 13px/1.2 var(--sans);color:var(--ink);white-space:nowrap}
+.vchip{display:inline-flex;align-items:center;padding:8px 14px;border:0;border-radius:13px;background:linear-gradient(#FCF9F2,#EFE7D8);box-shadow:var(--raise);font:700 13px/1.2 var(--sans);color:var(--ink);max-width:100%;text-align:left;overflow-wrap:anywhere}
 button.vchip{cursor:grab;touch-action:none;transition:background .2s,color .2s,transform .15s}
 button.vchip:hover{transform:translateY(-1px)}
 .vchip.sel{background:var(--sand);box-shadow:var(--press),inset 0 0 0 1.5px var(--ink)}
@@ -49,23 +50,21 @@ button.vchip:hover{transform:translateY(-1px)}
 .vtray{border:1.5px dashed var(--edge-line);border-radius:var(--r);padding:14px 16px 16px;margin-bottom:16px;transition:background .2s}
 .vtray.drop-on{background:var(--cream);border-color:var(--ink)}
 .vtray .cap{margin-bottom:10px}
-.value-editor{margin-top:16px}
-.vsel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 16px;align-items:center;background:var(--grain),var(--cream);border-radius:var(--r);box-shadow:var(--raise);padding:16px 18px}
-.vsel>.vchip{justify-self:start}
-.vsel .field{margin:0}
-.vsel-move{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
-.vsel-move .cap{margin-right:4px}
-.vsel-move .link{margin-left:auto;font-size:13px}
+.v-hint{margin-bottom:14px}
+.vsel>*+*{margin-top:10px}
+.vsel>.tagrow+.cap{margin-top:18px}
+.vsel h2{overflow-wrap:anywhere}
+.vsel .field{margin:16px 0 4px}
+.vsel>.link{display:block;margin-top:20px;font-size:13px}
 @container canvas (max-width:720px){
   .mx-bubble{display:none}
   .mx-grid{gap:8px}
   .mx-q header{grid-template-columns:minmax(0,1fr)}
-  .vchip{white-space:normal;text-align:left;max-width:100%;padding:5px 11px;font-size:12.5px}
+  .vchip{padding:5px 11px;font-size:12.5px}
   .mx-q{min-height:132px;padding:12px}
   .mx-n{display:none}
   .mx-q h3{font-size:11px;letter-spacing:.08em}
   .mx-q header .icon{display:none}
-  .vsel{grid-template-columns:minmax(0,1fr)}
 }
 
 /* ---------- step 01 ---------- */

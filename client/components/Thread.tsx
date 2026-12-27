@@ -1,15 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type Dispatch, type FormEvent } from 'react'
 import type { Note } from '../../shared/types.ts'
 import { useLang } from '../lib/lang.tsx'
 import { useMe } from '../lib/me.tsx'
 import { useToast } from './Toast.tsx'
 
-/** Notes the two of them write to each other. */
-export function Thread({ notes, add }: { notes: Note[]; add(text: string): Promise<unknown> }) {
+/** Notes the two of them write to each other. `draft` is the one being written. */
+export function Thread({ notes, draft: [text, setText], add }: { notes: Note[]; draft: [string, Dispatch<string>]; add(text: string): Promise<unknown> }) {
   const { t, ago } = useLang()
   const { me } = useMe()
   const toast = useToast()
-  const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   async function send(e: FormEvent) {
     e.preventDefault()

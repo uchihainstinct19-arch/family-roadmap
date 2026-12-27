@@ -139,7 +139,7 @@ test('visitors can open it on a listed family', async ({ page, server }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const f = exampleFamilies(en => en).find(f => f.missions.length)!
   await page.goto(`/f/${f.id}`)
-  await page.locator('.cmap').getByRole('button').first().click()
+  await page.locator('.vb-m').first().click()
   await show(page)
   await drawn(page)
   await expect(view(page).locator('.m3d-labels button').nth(1)).toHaveText(/^MUST · \d+\/10$/)

@@ -20,7 +20,7 @@ const words = {
 const chip = (page: Page, name: string) => page.locator('button.vchip').filter({ hasText: new RegExp(`^${name}$`) })
 
 for (const lang of ['en', 'id'] as const) {
-  test(`two partners, from registration to submitted missions, in ${lang}`, async ({ page: ana, browser, server }) => {
+  test(`two partners, from registration to submitted missions, in ${lang}`, async ({ page: ana, browser, server }, { project }) => {
     test.setTimeout(60_000)
     const w = words[lang]
     const ben = await otherBrowser(browser, server)
@@ -35,8 +35,11 @@ for (const lang of ['en', 'id'] as const) {
     await ana.getByRole('link', { name: w.values }).click()
     for (const v of [w.faith, w.love, w.health]) {
       await ana.getByRole('button', { name: `+ ${v}` }).click()
+      // On a wide screen a new value is selected at once; elsewhere the panel would lie over the next one.
+      if (project.name !== 'desktop') await chip(ana, v).click()
       await expect(chip(ana, v)).toHaveClass(/sel/)
       await ana.getByRole('group', { name: v }).getByRole('button', { name: w.square }).click()
+      await ana.keyboard.press('Escape')
       await expect(ana.getByRole('region', { name: new RegExp(`^${w.square}`) }).getByRole('button', { name: v })).toBeVisible()
     }
     await noSidewaysScroll(ana)
@@ -53,8 +56,9 @@ for (const lang of ['en', 'id'] as const) {
     await chip(ben.page, w.health).click()
     await ben.page.getByRole('textbox', { name: w.why }).fill('We want to dance at eighty')
     await expect.poll(async () => Object.values((await family(ana, server)).notes)).toEqual(['We want to dance at eighty'])
-    // Ana still has it selected, from adding it.
+    await chip(ana, w.health).click()
     await expect(ana.getByRole('textbox', { name: w.why })).toHaveValue('We want to dance at eighty')
+    await Promise.all([ana, ben.page].map(p => p.keyboard.press('Escape')))
 
     await Promise.all([ana, ben.page].map(p => p.getByRole('link', { name: w.continue, exact: true }).click()))
     await ben.page.getByRole('textbox', { name: w.statement }).fill('A home with an open door')

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
-import { call, expect, family, joinFamily, noSidewaysScroll, otherBrowser, startFamily, test, watch, type Server } from './fixtures.ts'
+import { seedFamily } from '../server/seed.ts'
+import { addMission, call, details, expect, family, joinFamily, noSidewaysScroll, otherBrowser, signInAs, startFamily, test, watch, type Server } from './fixtures.ts'
 
 const statement = (page: Page) => page.getByRole('textbox', { name: 'Vision statement' })
 const saved = (page: Page, server: Server) => expect.poll(async () => (await family(page, server)).visionDraft.statement)
@@ -185,4 +186,92 @@ test('agreeing with the cursor still in the text never means words that were not
   await agree.click()
   await expect.poll(async () => (await family(page, server)).visionDraft.agreed.wife).toBe(true)
   await ben.context.close()
+})
+
+const board = (page: Page) => page.locator('.vb')
+const group = (page: Page, name: string) => board(page).getByRole('region', { name: new RegExp(`^${name}`) })
+const value = (page: Page, name: string) => board(page).getByRole('group', { name: 'Family values' }).getByRole('button', { name, exact: true })
+
+test('missions lie around the vision in groups', async ({ page, server }) => {
+  await open(page, server)
+  for (const [title, flag] of [['Our own home', 'must'], ['See the sea', 'want'], ['Learn to sail', 'want'], ['', 'can']]) await addMission(page, server, { flag, ...(title && { title }) })
+  await expect(board(page).getByRole('region')).toHaveCount(3)
+  await expect(group(page, 'MUST')).toContainText('Our own home')
+  await expect(group(page, 'WANT').getByRole('listitem')).toHaveCount(2)
+  await expect(group(page, 'WANT').getByRole('heading')).toContainText('2')
+  await expect(group(page, 'CAN')).toContainText('Untitled mission')
+  await expect(board(page)).toContainText('“Does this mission connect to our vision?”')
+  await group(page, 'MUST').getByRole('button', { name: /^Our own home/ }).click()
+  await expect(details(page).getByRole('textbox', { name: 'Mission title' })).toHaveValue('Our own home')
+  await expect(page).toHaveURL(/\/vision$/)
+})
+
+test('after publishing the groups are the priorities agreed on', async ({ page, server }) => {
+  const { userIds } = await seedFamily(server.pool)
+  await signInAs(page, server, userIds.wife)
+  await page.goto('/vision')
+  await expect(board(page).getByRole('region')).toHaveCount(4)
+  const f = await family(page, server)
+  for (const [name, column] of [['Must have', 'must'], ['Want to have', 'want'], ['Could have', 'could'], ['Later', 'later']]) {
+    const here = f.missions.filter(m => m.column === column)
+    await expect(group(page, name).getByRole('heading')).toContainText(String(here.length))
+    for (const m of here) await expect(group(page, name)).toContainText(m.title)
+  }
+  await noSidewaysScroll(page)
+})
+
+test('tapping a value ties one’s own draft to it', async ({ page, browser, server }, { project }) => {
+  test.skip(project.name !== 'desktop', 'elsewhere the panel lies over the board')
+  await open(page, server)
+  const id = await addMission(page, server, { title: 'Our own home' })
+  const ties = async () => { const f = await family(page, server); return f.written.mine[0].valueIds.map(v => f.values.find(x => x.id === v)!.name) }
+  await board(page).getByRole('button', { name: /^Our own home/ }).click()
+  await expect(value(page, 'Love')).toHaveAttribute('aria-pressed', 'false')
+  await value(page, 'Love').click()
+  await expect(value(page, 'Love')).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(ties).toEqual(['Love'])
+  await expect(details(page).getByRole('button', { name: 'Love', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  const curve = board(page).locator('.ties path[data-to]')
+  await expect(curve).toHaveCount(1)
+  expect(await curve.getAttribute('d')).toMatch(/^M[\d. ]+C/)
+  await value(page, 'Love').click()
+  await expect.poll(ties).toEqual([])
+  await expect(curve).toHaveCount(0)
+  expect((await family(page, server)).visionDraft.valueIds).toEqual([])
+
+  // Submitted ones, and the partner's, only show their ties.
+  await call(page, server, 'PATCH', `/missions/${id}`, { valueIds: (await family(page, server)).values.map(v => v.id) })
+  await call(page, server, 'POST', '/missions/submit')
+  const ben = await otherBrowser(browser, server)
+  await joinFamily(ben.page, page, server)
+  await ben.page.goto('/vision')
+  await board(ben.page).getByRole('button', { name: /^Our own home/ }).click()
+  for (const p of [page, ben.page]) {
+    await expect(value(p, 'Love')).toBeDisabled()
+    await expect(value(p, 'Love')).toHaveAttribute('aria-pressed', 'true')
+  }
+  await ben.context.close()
+})
+
+test('the board reads from top to bottom on a phone', async ({ page, server }, { project }) => {
+  test.skip(project.name !== 'phone', 'phone only')
+  await open(page, server)
+  await addMission(page, server, { title: 'x'.repeat(80), flag: 'want' })
+  await call(page, server, 'POST', '/family/values', { name: 'y'.repeat(40) })
+  await expect(board(page)).toContainText('xxx')
+  const top = async (what: string) => (await board(page).locator(what).first().boundingBox())!.y
+  const [note, values, groups] = [await top('.vb-note'), await top('.vb-values .tag'), await top('.vb-group')]
+  expect(note).toBeLessThan(values)
+  expect(values).toBeLessThan(groups)
+  await noSidewaysScroll(page)
+})
+
+test('a note half written survives turning the tablet', async ({ page, server }, { project }) => {
+  test.skip(project.name !== 'tablet', 'tablet only')
+  await open(page, server)
+  const note = page.getByRole('textbox', { name: 'Add a note' })
+  await note.fill('Shall we say')
+  await page.setViewportSize({ width: 1366, height: 1024 })
+  await expect(page.getByRole('complementary', { name: 'Details' })).toContainText('Discussion')
+  await expect(note).toHaveValue('Shall we say')
 })

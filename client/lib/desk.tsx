@@ -30,7 +30,7 @@ type Desk = {
   busy: boolean
   /** Where a page puts what belongs in the right panel while nothing is selected. */
   slot: HTMLElement | null; setSlot(e: HTMLElement | null): void
-  /** Where a page that shows another family puts what is selected on it. */
+  /** Where a page puts what is selected on it, when only that page knows how to show it. */
   detail: HTMLElement | null; setDetail(e: HTMLElement | null): void
   /** Whether the page put something in the slot. */
   filled: boolean; setFilled(yes: boolean): void
