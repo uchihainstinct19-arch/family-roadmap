@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test'
 import { exampleFamilies } from '../shared/examples.ts'
-import { addMission, call, expect, family, noSidewaysScroll, startFamily, test, watch, type Server } from './fixtures.ts'
+import { addMission, call, details, expect, family, noSidewaysScroll, startFamily, test, watch, type Server } from './fixtures.ts'
 
 const view = (page: Page) => page.getByRole('dialog', { name: 'Mission in three layers' })
 const point = (page: Page, name: string) => view(page).getByRole('button', { name, exact: true })
 const place = (page: Page, name: string) => point(page, name).evaluate(e => { const { x, y } = new DOMMatrix(getComputedStyle(e).transform).transformPoint(new DOMPoint(0, 0)); return [Math.round(x), Math.round(y)] })
 const drawn = (page: Page) => expect(view(page).locator('canvas')).toBeVisible()
 
-/** A mission with a bit of everything, open in its drawer. */
+/** A mission with a bit of everything, open in the panel. */
 async function open(page: Page, server: Server) {
   await startFamily(page, server)
   for (const name of ['Faith', 'Love']) await call(page, server, 'POST', '/family/values', { name })
@@ -19,7 +19,7 @@ async function open(page: Page, server: Server) {
   await page.goto('/missions')
   await page.locator('main').getByRole('button', { name: /^Our own home/ }).click()
 }
-const show = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'View in 3D' }).click()
+const show = (page: Page) => details(page).getByRole('button', { name: 'View in 3D' }).click()
 
 test('three is loaded only when the view opens', async ({ page, server }) => {
   const problems = watch(page, server.url), scripts: string[] = []
@@ -49,7 +49,7 @@ test('a mission in three layers', async ({ page, server }) => {
   await noSidewaysScroll(page)
   await page.keyboard.press('Escape')
   await expect(view(page)).toHaveCount(0)
-  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Mission title' })).toBeVisible()
+  await expect(details(page).getByRole('textbox', { name: 'Mission title' })).toBeVisible()
 })
 
 test('it turns by itself until it is touched', async ({ page, server }) => {

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, family, noSidewaysScroll, otherBrowser, panel, test, watch } from './fixtures.ts'
+import { details, expect, family, noSidewaysScroll, otherBrowser, panel, test, watch } from './fixtures.ts'
 
 const words = {
   en: {
@@ -69,8 +69,8 @@ for (const lang of ['en', 'id'] as const) {
     await ana.getByRole('link', { name: w.missions }).click()
     for (const [page, title] of [[ana, 'Our own home'], [ben.page, 'See the sea']] as const) {
       await page.locator('main').getByRole('button', { name: w.first }).click()
-      await page.getByRole('dialog').getByRole('textbox', { name: w.title }).fill(title)
-      await page.getByRole('dialog').getByRole('button', { name: w.done }).click()
+      await details(page).getByRole('textbox', { name: w.title }).fill(title)
+      await details(page).getByRole('button', { name: w.done }).click()
       await expect(page.locator('main').getByRole('button', { name: new RegExp(`^${title}`) })).toBeVisible()
       await noSidewaysScroll(page)
     }
@@ -90,7 +90,7 @@ for (const lang of ['en', 'id'] as const) {
     expect(await ana.content()).not.toContain('See the sea')
     await ben.page.getByRole('button', { name: w.submit }).click()
     await ana.locator('main').getByRole('button', { name: /^See the sea/ }).click()
-    await ana.getByRole('dialog').getByRole('button', { name: w.see3d }).click()
+    await details(ana).getByRole('button', { name: w.see3d }).click()
     await expect(ana.getByRole('dialog', { name: w.layers }).locator('canvas')).toBeVisible()
     await noSidewaysScroll(ana)
     await ben.page.goto('/')

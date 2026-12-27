@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router'
 import { familyName, horizonYear, otherRole } from '../../../shared/names.ts'
 import type { MemberFamily } from '../../../shared/types.ts'
 import { roleLabel } from '../../../shared/vocabulary.ts'
+import { useDesk } from '../../lib/desk.tsx'
 import { useLang } from '../../lib/lang.tsx'
 import { useMe } from '../../lib/me.tsx'
 import { Avatar } from '../Avatar.tsx'
@@ -33,6 +34,7 @@ export function RailContents() {
   const { t } = useLang()
   const { me } = useMe()
   const start = useStartDialog()
+  const { write, busy } = useDesk()
   const family = me?.family
   return (
     <div data-rail="" className="rail-in">
@@ -42,6 +44,7 @@ export function RailContents() {
         <button className="btn sm" onClick={() => start.open()}>{t('Let’s start yours', 'Ayo mulai milik Anda')}</button>
       </>}
       <NavLink className="key sm only-sheet" to="/gallery"><Icon name="album" /><span>{t('Gallery', 'Galeri')}</span></NavLink>
+      {me && <button className="key new-m" disabled={busy} onClick={write}><b aria-hidden="true">+</b><span>{t('New mission', 'Misi baru')}</span></button>}
       <div className="rail-foot">
         {family && <NavLink className="key sm" to="/family" end><Icon name="users" /><span>{t('Family', 'Keluarga')}</span></NavLink>}
         <LangSwitch />
@@ -93,7 +96,7 @@ export function PhoneBar() {
         <b>{family ? shortName(name) : name}</b><Icon name="down" size={16} />
       </button>
       {family && <Bell />}
-      <dialog ref={sheet} className="menu-sheet" aria-label={name} onClick={e => { if (e.target === e.currentTarget || (e.target as Element).closest('a, .btn')) close() }}>
+      <dialog ref={sheet} className="menu-sheet" aria-label={name} onClick={e => { if (e.target === e.currentTarget || (e.target as Element).closest('a, .btn, .new-m')) close() }}>
         <button className="ic x" onClick={close} aria-label={t('Close', 'Tutup')}>×</button>
         <RailContents />
       </dialog>

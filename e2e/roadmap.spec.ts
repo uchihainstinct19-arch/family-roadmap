@@ -1,13 +1,11 @@
 import type { Page } from '@playwright/test'
 import { seedFamily } from '../server/seed.ts'
-import { expect, noSidewaysScroll, signInAs, test, watch } from './fixtures.ts'
+import { expect, noSidewaysScroll, panel, signInAs, test, watch } from './fixtures.ts'
 
 const SANTOSO = '/f/example-santoso'
 const line = (page: Page) => page.getByRole('group', { name: /^Family timeline/ })
 const year = (page: Page, y: number) => page.getByRole('button', { name: new RegExp(`^${y}:`) })
-/** A year is chosen by its dot; the button around it has no width of its own. */
-const choose = (page: Page, y: number) => year(page, y).locator('.tl-dot').click()
-const panel = (page: Page) => page.locator('.tl-detail')
+const choose = (page: Page, y: number) => year(page, y).click()
 const trackWidth = (page: Page) => page.locator('.tl-track').evaluate(e => e.clientWidth)
 async function open(page: Page, path = SANTOSO) {
   await page.goto(path)
@@ -19,12 +17,12 @@ test('Heaven is always there', async ({ page, server }) => {
   await open(page)
   const heaven = page.locator('.tl-end')
   const check = async () => {
+    await heaven.scrollIntoViewIfNeeded()
     await expect(heaven).toBeInViewport({ ratio: 0.9 })
     await expect(heaven).toContainText('∞')
     await expect(heaven).toContainText('Heaven')
     expect(await heaven.innerText()).not.toMatch(/\d/)
   }
-  await heaven.scrollIntoViewIfNeeded()
   await check()
   await line(page).evaluate(e => { e.scrollLeft = e.scrollWidth })
   await check()
@@ -36,12 +34,12 @@ test('Heaven is always there', async ({ page, server }) => {
   expect(problems).toEqual([])
 })
 
-test('a year opens in place', async ({ page }) => {
+test('a year opens in the panel', async ({ page }) => {
   await open(page)
-  await expect(panel(page).getByRole('heading')).toHaveCount(0)
+  await expect(panel(page)).toHaveCount(0)
   await choose(page, 2028)
   await expect(page).toHaveURL(new RegExp(`${SANTOSO}$`))
-  await expect(year(page, 2028)).toHaveAttribute('aria-expanded', 'true')
+  await expect(year(page, 2028)).toHaveAttribute('aria-pressed', 'true')
   await expect(panel(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
   await expect(panel(page).getByText('≈ 3 years').first()).toBeVisible()
   const boxes = panel(page).getByRole('checkbox')
@@ -49,9 +47,9 @@ test('a year opens in place', async ({ page }) => {
   for (const box of await boxes.all()) await expect(box).toBeDisabled()
   await noSidewaysScroll(page)
   await page.keyboard.press('Escape')
-  await expect(panel(page).getByRole('heading')).toHaveCount(0)
+  await expect(panel(page)).toHaveCount(0)
   await expect(year(page, 2028)).toBeFocused()
-  await expect(year(page, 2028)).toHaveAttribute('aria-expanded', 'false')
+  await expect(year(page, 2028)).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('zoom and jump', async ({ page }) => {
@@ -62,19 +60,21 @@ test('zoom and jump', async ({ page }) => {
   await expect.poll(() => trackWidth(page)).toBeGreaterThan(before * 1.3)
   await line(page).evaluate(e => { e.scrollLeft = e.scrollWidth })
   await page.getByRole('button', { name: 'This year' }).click()
+  // Scrolling into view would stop it on its way.
+  await expect.poll(() => line(page).evaluate(async e => { const from = e.scrollLeft; await new Promise(r => setTimeout(r, 120)); return e.scrollLeft - from })).toBe(0)
   await line(page).scrollIntoViewIfNeeded()
   await expect(line(page).locator('em', { hasText: 'now' })).toBeInViewport()
   await page.getByRole('button', { name: 'Whole journey' }).click()
   await expect.poll(() => line(page).evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
   await line(page).scrollIntoViewIfNeeded()
-  await expect(year(page, 2045).locator('.tl-dot')).toBeInViewport()
+  await expect(year(page, 2045)).toBeInViewport()
 })
 
 test('ctrl and wheel zoom around the pointer', async ({ page, isMobile }) => {
   test.skip(isMobile, 'no wheel')
   await open(page)
   await year(page, 2028).scrollIntoViewIfNeeded()
-  const dot = year(page, 2028).locator('.tl-dot')
+  const dot = year(page, 2028)
   await line(page).evaluate(e => { e.scrollLeft = 60 })
   const box = (await dot.boundingBox())!
   const before = await trackWidth(page)
@@ -122,13 +122,13 @@ test('dragging does not open a year', async ({ page, isMobile }) => {
   await expect.poll(() => line(page).evaluate(e => e.scrollWidth - e.clientWidth)).toBeGreaterThan(200)
   await line(page).evaluate(e => { e.scrollLeft = 0 })
   await line(page).scrollIntoViewIfNeeded()
-  const box = (await year(page, 2028).locator('.tl-dot').boundingBox())!
+  const box = (await year(page, 2028).boundingBox())!
   await page.mouse.move(box.x + 7, box.y + 7)
   await page.mouse.down()
   await page.mouse.move(box.x - 193, box.y + 7, { steps: 8 })
   await page.mouse.up()
   expect(await line(page).evaluate(e => e.scrollLeft)).toBeGreaterThan(150)
-  await expect(panel(page).getByRole('heading')).toHaveCount(0)
+  await expect(panel(page)).toHaveCount(0)
   await choose(page, 2028)
   await expect(panel(page).getByRole('heading').first()).toBeVisible()
 })
@@ -146,8 +146,8 @@ test('a journey that starts in the future', async ({ page }) => {
 test('reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(SANTOSO)
-  await choose(page, 2028)
   await page.getByRole('button', { name: 'Zoom in' }).click()
+  await choose(page, 2028)
   expect(await page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length)).toBe(0)
 })
 
@@ -162,7 +162,6 @@ test('opening a family by its address', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('nothing here')
 })
 
-const drawer = (page: Page) => page.getByRole('dialog')
 const branch = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) })
 
 test('the whole map is there', async ({ page, server }) => {
@@ -174,7 +173,7 @@ test('the whole map is there', async ({ page, server }) => {
   await expect(page.getByText('Build a loving family that grows together').first()).toBeVisible()
   await expect(page.getByText(/^Version 1 · /)).toBeVisible()
   await expect(page.locator('.tile')).toHaveCount(4)
-  for (const name of ['01—Journey', '02—Connect', '03—Values']) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible()
+  for (const name of ['02—Connect', '03—Values']) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible()
   await expect(page.getByText('A plan tells you what to do.')).toBeVisible()
   await expect(page.getByText('A family map tells you why.')).toBeVisible()
   expect(await page.content()).not.toContain('PRIVATE-')
@@ -201,19 +200,20 @@ test('a mission opens read-only', async ({ page }) => {
   await open(page)
   const opener = branch(page, 'Must have').getByRole('button', { name: /Be debt-free and secure/ })
   await opener.click()
-  await expect(drawer(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
-  await expect(drawer(page).locator('.card-meta')).toContainText('MUST')
+  await expect(panel(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
+  await expect(panel(page).locator('.card-meta')).toContainText('MUST')
   for (const text of ['≈ 3 years', 'Financial Responsibility', 'Emergency fund complete', 'No consumer debt and six months of living costs set aside.']) {
-    await expect(drawer(page).getByText(text, { exact: true })).toBeVisible()
+    await expect(panel(page).getByText(text, { exact: true })).toBeVisible()
   }
-  for (const field of await drawer(page).locator('input, textarea, select').all()) await expect(field).toBeDisabled()
-  for (let i = 0; i < 4; i++) {
-    await page.keyboard.press('Tab')
-    expect(await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement!.closest('dialog')))).toBe(true)
+  for (const field of await panel(page).locator('input, textarea, select').all()) await expect(field).toBeDisabled()
+  // Where the panel lies over the page, the page behind it cannot be reached.
+  if (page.viewportSize()!.width < 1200) {
+    await expect(page.locator('.desk-mid')).toHaveAttribute('inert', '')
+    await expect(panel(page)).toHaveAttribute('aria-modal', 'true')
   }
   await noSidewaysScroll(page)
   await page.keyboard.press('Escape')
-  await expect(drawer(page)).toHaveCount(0)
+  await expect(panel(page)).toHaveCount(0)
   await expect(opener).toBeFocused()
 })
 
@@ -221,12 +221,11 @@ test('Escape closes the mission first, then the year', async ({ page }) => {
   await open(page)
   await choose(page, 2028)
   await panel(page).getByRole('button', { name: 'Raise children who love learning' }).click()
-  await expect(drawer(page).getByRole('heading', { name: 'Raise children who love learning' })).toBeVisible()
+  await expect(panel(page).getByRole('heading', { level: 2, name: 'Raise children who love learning' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(drawer(page)).toHaveCount(0)
   await expect(panel(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(panel(page).getByRole('heading')).toHaveCount(0)
+  await expect(panel(page)).toHaveCount(0)
 })
 
 test('nothing leads into editing', async ({ page, server }) => {

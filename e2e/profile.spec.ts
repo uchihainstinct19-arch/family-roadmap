@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { addMission, call, expect, family, noSidewaysScroll, openMenu, otherBrowser, startFamily, test, watch, type Server } from './fixtures.ts'
+import { addMission, call, details, expect, family, noSidewaysScroll, openMenu, otherBrowser, startFamily, test, watch, type Server } from './fixtures.ts'
 
 const main = (page: Page) => page.locator('main')
 const drawer = (page: Page) => page.getByRole('dialog')
@@ -50,8 +50,8 @@ test('keep only my own missions, without a family', async ({ page, server }) => 
   await main(page).getByRole('button', { name: 'Add value' }).click()
   await expect(main(page).getByRole('button', { name: 'Remove Music' })).toBeVisible()
   await main(page).getByRole('button', { name: 'Write your first mission' }).click()
-  await drawer(page).getByRole('textbox', { name: 'Mission title' }).fill('See the sea')
-  await drawer(page).getByRole('button', { name: 'Music', exact: true }).click()
+  await details(page).getByRole('textbox', { name: 'Mission title' }).fill('See the sea')
+  await details(page).getByRole('button', { name: 'Music', exact: true }).click()
   await expect.poll(async () => (await me(page, server)).own.missions[0]).toMatchObject({ title: 'See the sea', valueIds: [expect.any(String)] })
   await page.reload()
   await expect(row(page, 'See the sea')).toBeVisible()
@@ -65,7 +65,7 @@ test('keep only my own missions, without a family', async ({ page, server }) => 
 test('start a family later and the missions come along', async ({ page, server }) => {
   await alone(page, server, ['See the'], ['Faith'])
   await row(page, 'See the').click()
-  await drawer(page).getByRole('textbox', { name: 'Mission title' }).fill('See the sea at sunrise')
+  await details(page).getByRole('textbox', { name: 'Mission title' }).fill('See the sea at sunrise')
   await page.keyboard.press('Escape')
   await main(page).getByRole('button', { name: 'Start our family' }).click()
   await expect(drawer(page)).toContainText('Your missions and values come along. The missions stay private until you submit them.')

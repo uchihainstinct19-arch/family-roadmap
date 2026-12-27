@@ -158,6 +158,8 @@ test('the discussion shows both partners’ notes as typed', async ({ page, brow
 
 test('the vision fits in Indonesian', async ({ page, server }) => {
   await open(page, server)
+  // The page saves its first language by itself, which must not come after this.
+  await expect.poll(async () => (await call(page, server, 'GET', '/me')).language).toBe('en')
   await call(page, server, 'PATCH', '/me', { language: 'id' })
   await page.reload()
   await expect(page.getByRole('textbox', { name: 'Pernyataan visi' })).toBeVisible()

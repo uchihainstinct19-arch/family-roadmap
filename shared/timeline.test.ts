@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exampleFamilies } from './examples.ts'
-import { buildTimeline, fitZoom, layoutCaptions, PAD } from './timeline.ts'
+import { axisYears, buildTimeline, fitZoom, PAD } from './timeline.ts'
 import type { PublicFamily, PublicMission } from './types.ts'
 
 const examples = exampleFamilies(en => en)
@@ -29,29 +29,6 @@ test('nothing sits before the starting year', () => {
   assert.deepEqual(d.years, [2026])
 })
 
-test('captions never overlap', () => {
-  for (const f of examples) {
-    const d = buildTimeline(f)
-    for (const px of [6, 20, 46, 64, 100, 140, 320]) {
-      const { row, width } = layoutCaptions(d, px)
-      const shown = d.years.filter(y => row[y] >= 0)
-      for (const a of shown) for (const b of shown) {
-        // b is to the right and level with a, or its stem passes through a's row
-        if (b > a && row[b] >= row[a]) assert.ok((a - b) * px + width[a] <= 0, `${f.id} at ${px}: ${a} runs into ${b}`)
-      }
-      for (const y of shown) assert.ok(width[y] >= 78, `${f.id} at ${px}: ${y} is too narrow to read`)
-    }
-  }
-})
-
-test('far out, only missions have captions', () => {
-  const d = buildTimeline(examples[0])
-  const small = d.years.filter(y => d.items[y].every(i => i.type === 'milestone'))
-  assert.ok(small.length)
-  assert.ok(small.every(y => layoutCaptions(d, 46).row[y] === -1))
-  assert.ok(small.some(y => layoutCaptions(d, 140).row[y] >= 0))
-})
-
 test('an empty family still has a journey', () => {
   const d = buildTimeline(family([]))
   assert.deepEqual(d.years, [2026])
@@ -59,21 +36,31 @@ test('an empty family still has a journey', () => {
   assert.deepEqual(d.items[2026], [{ type: 'start' }])
 })
 
-test('twelve missions ending in one year share one entry and one caption', () => {
+test('twelve missions ending in one year share one entry', () => {
   const d = buildTimeline(family(Array.from({ length: 12 }, (_, i) => mission({ id: `m${i}`, startYear: 2027, years: 3 }))))
   assert.deepEqual(d.years, [2026, 2030])
   assert.equal(d.items[2030].length, 12)
-  assert.equal(Object.keys(layoutCaptions(d, 100).row).length, 2)
 })
 
-test('the whole journey fits, captions included', () => {
+test('the whole journey fits', () => {
   const long = { ...examples[0], vision: { ...examples[0].vision!, horizonYear: examples[0].startingYear + 90 } }
   for (const f of [...examples, long, family([])]) {
     const d = buildTimeline(f)
     for (const visible of [286, 600, 1100, 1700]) {
-      const px = fitZoom(d, visible), { row, width } = layoutCaptions(d, px)
+      const px = fitZoom(d, visible)
       assert.ok(PAD + (d.end - d.start) * px <= visible, `${f.id} at ${visible}`)
-      for (const y of d.years) if (row[y] >= 0) assert.ok(PAD + (y - d.start) * px + width[y] <= visible, `${f.id} at ${visible}: ${y}`)
+      assert.ok(px >= 1)
     }
+  }
+})
+
+test('the years written above the line keep apart', () => {
+  const d = buildTimeline({ ...family([]), startingYear: 2024, vision: { ...examples[0].vision!, horizonYear: 2044 } })
+  assert.deepEqual(axisYears(d, 100).slice(0, 3), [2024, 2025, 2026])
+  assert.deepEqual(axisYears(d, 12), [2024, 2030, 2035, 2040, 2045])
+  for (const px of [1, 5, 12, 30, 46, 100, 320]) {
+    const years = axisYears(d, px)
+    assert.equal(years[0], 2024)
+    for (const [i, y] of years.slice(1).entries()) assert.ok((y - years[i]) * px >= 48, `${years[i]} and ${y} at ${px}`)
   }
 })

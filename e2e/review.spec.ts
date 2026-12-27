@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
-import { addMission, call, expect, family, joinFamily, otherBrowser, startFamily, test, type Server } from './fixtures.ts'
+import { addMission, call, details, expect, family, joinFamily, otherBrowser, startFamily, test, type Server } from './fixtures.ts'
 
 const main = (page: Page) => page.locator('main')
-const drawer = (page: Page) => page.getByRole('dialog')
-const field = (page: Page, name: string) => drawer(page).getByLabel(name)
+const dialog = (page: Page) => page.getByRole('dialog')
+const field = (page: Page, name: string) => details(page).getByLabel(name)
 const row = (page: Page, name: string) => main(page).getByRole('button', { name: new RegExp(`^${name}`) })
 const submit = (page: Page) => main(page).getByRole('button', { name: 'Submit my missions for alignment' })
 const mine = async (page: Page, server: Server) => (await family(page, server)).written.mine[0]
@@ -37,7 +37,7 @@ test('a number that does not fit is not left out of a submission without a word'
   await page.keyboard.press('Escape')
   await submit(page).click()
   await expect(field(page, 'Start year')).toHaveValue('20227')
-  await expect(drawer(page)).toContainText('From 1950 to 2150.')
+  await expect(details(page)).toContainText('From 1950 to 2150.')
   await expect(page.locator('.toast')).toHaveText('Something in this mission is not saved. Look for the note next to it, then submit again.')
   expect((await mine(page, server)).submitted).toBe(false)
   await field(page, 'Start year').fill('2028')
@@ -52,8 +52,8 @@ test('a refused number in a milestone that is gone does not stop a submission', 
   await row(page, 'Our own home').click()
   await field(page, 'Years after the start').fill('500')
   await field(page, 'Years after the start').blur()
-  await expect(drawer(page)).toContainText('From 0 to 80 years.')
-  await drawer(page).getByRole('button', { name: 'Remove milestone' }).click()
+  await expect(details(page)).toContainText('From 0 to 80 years.')
+  await details(page).getByRole('button', { name: 'Remove milestone' }).click()
   await expect(field(page, 'Years after the start')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await submit(page).click()
@@ -65,7 +65,7 @@ test('text refused in one tab never replaces newer text from another', async ({ 
   await row(page, 'Our own home').click()
   await field(page, 'Mission title').fill('An old idea')
   await call(page, server, 'POST', '/missions/submit')
-  await expect(drawer(page)).toContainText('These missions are submitted. Reopen them to change this.')
+  await expect(details(page)).toContainText('These missions are submitted. Reopen them to change this.')
   await expect(field(page, 'Mission title')).toHaveValue('An old idea')
   // Elsewhere they are reopened and written further.
   await call(page, server, 'POST', '/missions/reopen')
@@ -89,9 +89,9 @@ test('a family is not started without a number that does not fit', async ({ page
   await field(page, 'Start year').fill('20227')
   await page.keyboard.press('Escape')
   await main(page).getByRole('button', { name: 'Start our family' }).click()
-  await field(page, 'Your name').fill('Ana')
-  await drawer(page).getByRole('button', { name: 'Create my family' }).click()
-  await expect(drawer(page).getByRole('alert')).toContainText('Something in your mission “See the sea” is not saved.')
+  await dialog(page).getByLabel('Your name').fill('Ana')
+  await dialog(page).getByRole('button', { name: 'Create my family' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Something in your mission “See the sea” is not saved.')
   expect(await family(page, server)).toBeNull()
 })
 
@@ -111,8 +111,8 @@ test('signing in from the start dialog says where the missions went', async ({ p
   await addMission(page, server, { title: 'See the sea' })
   await page.goto('/')
   await main(page).getByRole('button', { name: 'Start our family' }).click()
-  await drawer(page).getByRole('button', { name: 'I already have one' }).click()
-  await signIn(drawer(page))
+  await dialog(page).getByRole('button', { name: 'I already have one' }).click()
+  await signIn(dialog(page))
   await expect(page).toHaveURL(/\/missions$/)
   await expect(page.locator('.toast')).toContainText('Your missions are set aside there')
   await expect(main(page).getByRole('region', { name: 'From your other start' })).toContainText('See the sea')
@@ -126,8 +126,8 @@ test('a message is in front of an open mission', async ({ page, server }) => {
   await expect(page.locator('.toast')).toHaveText('Give every mission a title before you submit')
   expect(await shownBehind(page)).toEqual(INK)
   await page.route('**/milestones', r => r.abort())
-  await drawer(page).getByRole('button', { name: 'Add a milestone' }).click()
-  await expect(page.locator('.toast')).toHaveText('That was not saved. Try again.')
+  await details(page).getByRole('button', { name: 'Add a milestone' }).click()
+  await expect(page.locator('.toast')).toHaveText('That did not work. Try again.')
   expect(await shownBehind(page)).toEqual(INK)
 })
 
@@ -135,8 +135,8 @@ test('a slider says when it is not saved', async ({ page, server }) => {
   await withMission(page, server)
   await row(page, 'Our own home').click()
   await page.route('**/api/missions/*', r => (r.request().method() === 'PATCH' ? r.abort() : r.continue()))
-  await drawer(page).getByRole('slider').first().press('ArrowRight')
-  await expect(drawer(page)).toContainText('Not saved yet. Trying again.')
+  await details(page).getByRole('slider').first().press('ArrowRight')
+  await expect(details(page)).toContainText('Not saved yet. Trying again.')
 })
 
 test('the whole description of a submitted mission can be read', async ({ page, browser, server }) => {
@@ -147,7 +147,8 @@ test('the whole description of a submitted mission can be read', async ({ page, 
   await joinFamily(ben.page, page, server)
   await ben.page.goto('/missions')
   await row(ben.page, 'Our own home').click()
-  await expect(field(ben.page, 'Description')).toBeDisabled()
-  expect(await field(ben.page, 'Description').evaluate(e => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1)
+  const text = details(ben.page).getByText('By the sea, with room for everyone.')
+  await expect(text).toBeVisible()
+  expect(await text.evaluate(e => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1)
   await ben.context.close()
 })

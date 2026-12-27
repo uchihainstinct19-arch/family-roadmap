@@ -5,7 +5,8 @@ import { milestoneYear } from './years.ts'
 
 const COLUMN = { must: 'must', want: 'want', can: 'could' } as const
 
-const asDraft = (by: Role) => ({ importance: _, submitted: __, ...m }: WrittenMission): PublicMission =>
+/** A mission as its author wrote it, in the shape of a published one. */
+export const asDraft = (by: Role) => ({ importance: _, submitted: __, ...m }: WrittenMission): PublicMission =>
   ({ ...m, by, shared: false, status: 'planned', column: COLUMN[m.flag] })
 
 /**

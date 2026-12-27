@@ -1,8 +1,10 @@
 import { useEffect, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { useDesk } from '../../lib/desk.tsx'
 import { useLang } from '../../lib/lang.tsx'
 import { useMe } from '../../lib/me.tsx'
 import { useScreen } from '../../lib/screen.ts'
+import { OwnDetails, useOwnSelected } from '../Details.tsx'
 import { Header } from '../Header.tsx'
 import { KeepBanner } from '../KeepBanner.tsx'
 import { FlagTable } from '../MissionList.tsx'
@@ -18,8 +20,9 @@ import { PhoneBar, RailContents } from './Rail.tsx'
 export function Desk({ children }: { children: ReactNode }) {
   const { t } = useLang()
   const { me, loading } = useMe(), family = me?.family ?? null
-  const { selection, clear, setSlot, filled } = useDesk()
+  const { selection, clear, setSlot, setDetail, filled } = useDesk()
   const screen = useScreen()
+  const visiting = useLocation().pathname.startsWith('/f/'), own = useOwnSelected()
   const open = selection !== null, news = selection?.kind === 'news'
   /** What lies under the panel cannot be reached while the panel is over it. */
   const under = open && screen !== 'desktop'
@@ -37,13 +40,15 @@ export function Desk({ children }: { children: ReactNode }) {
     <div className={me ? 'desk' : 'open-desk'}>
       <div className="desk-rail" inert={under}>{!me ? !loading && <Header /> : screen === 'phone' ? <PhoneBar /> : <header className="rail slab"><RailContents /></header>}</div>
       <div className="desk-mid" inert={under}><KeepBanner />{children}</div>
-      {me && <>
-        <Panel label={t('Details', 'Rincian')} open={open}>
+      {(me || open) && (
+        <Panel label={t('Details', 'Rincian')} open={open} wide={Boolean(own)}>
           <div className="slot" ref={setSlot} hidden={open} />
-          {(open ? news : !filled) && (family ? <IdlePanel family={family} asked={news} /> : <div className="slot"><FlagTable /></div>)}
+          <div ref={setDetail} hidden={!open || news} />
+          {me && open && !news && (!visiting || selection.kind === 'unwritable') && <OwnDetails />}
+          {me && (open ? news : !filled) && (family ? <IdlePanel family={family} asked={news} /> : <div className="slot"><FlagTable /></div>)}
         </Panel>
-        <div className="desk-dock" inert={under}><Dock family={family} /></div>
-      </>}
+      )}
+      {me && <div className="desk-dock" inert={under}><Dock family={family} /></div>}
     </div>
   )
 }

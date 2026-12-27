@@ -15,8 +15,8 @@ export function Step({ mission, step }: { mission: PublicMission; step: PublicMi
   )
 }
 
-/** What a mission is and how far it has come, for the year panel and the drawer. */
-export function MissionFacts({ family, mission: m, year }: { family: PublicFamily; mission: PublicMission; year?: number }) {
+/** What a mission is and how far it has come, in the right panel. The year or the milestone it was opened from stands out. */
+export function MissionFacts({ family, mission: m, year, step }: { family: PublicFamily; mission: PublicMission; year?: number; step?: string }) {
   const { t } = useLang()
   const steps = m.milestones.length, done = m.milestones.filter(s => s.done).length
   return (
@@ -33,7 +33,7 @@ export function MissionFacts({ family, mission: m, year }: { family: PublicFamil
       {steps > 0 && <>
         <p className="cap sub">{t('Key activities', 'Kegiatan utama')}</p>
         <ul className="acts">
-          {m.milestones.map(s => <li key={s.id} className={milestoneYear(m, s) === year ? 'this' : ''}><Step mission={m} step={s} /></li>)}
+          {m.milestones.map(s => <li key={s.id} className={milestoneYear(m, s) === year || s.id === step ? 'this' : ''}><Step mission={m} step={s} /></li>)}
         </ul>
       </>}
       {m.valueIds.length > 0 && <><p className="cap sub">{t('Family values', 'Nilai keluarga')}</p><ValueTags family={family} ids={m.valueIds} /></>}

@@ -67,6 +67,8 @@ export const noSidewaysScroll = (page: Page) =>
 
 /** What is selected, or on a wide screen what lies there when nothing is. */
 export const panel = (page: Page) => page.locator('[data-panel]')
+/** The right panel, only while something is selected. */
+export const details = (page: Page) => page.locator('[data-panel][data-open]')
 export const dock = (page: Page) => page.getByRole('navigation', { name: /^(Main|Utama)$/ })
 export const goTo = (page: Page, name: string) => dock(page).getByRole('link', { name, exact: true }).click()
 /** The left panel. A phone keeps it behind the family's name. */

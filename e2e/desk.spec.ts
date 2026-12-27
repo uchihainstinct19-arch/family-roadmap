@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { seedFamily } from '../server/seed.ts'
-import { addMission, call, dock, expect, family, goTo, joinFamily, noSidewaysScroll, openMenu, otherBrowser, panel, signInAs, startFamily, test, watch, type Server } from './fixtures.ts'
+import { addMission, call, details, dock, expect, family, goTo, joinFamily, noSidewaysScroll, openMenu, otherBrowser, panel, signInAs, startFamily, test, watch, type Server } from './fixtures.ts'
 
 const size = (info: TestInfo) => info.project.name as 'desktop' | 'tablet' | 'phone'
 const box = async (page: Page, what: string) => (await page.locator(what).boundingBox())!
@@ -178,4 +178,113 @@ test('people without a family have a desk of their own', async ({ page, server }
   await expect(page).toHaveURL(/\/gallery$/)
   await noSidewaysScroll(page)
   expect(await family(page, server)).toBeFalsy()
+})
+
+const branch = (page: Page) => page.locator('.br')
+async function newMission(page: Page) {
+  await expect(dock(page)).toBeVisible()
+  return (await openMenu(page)).getByRole('button', { name: /New mission/ })
+}
+/** Ana's family with one value and these missions. Gives their ids. */
+async function asAna(page: Page, server: Server, ...missions: object[]) {
+  await startFamily(page, server)
+  await call(page, server, 'POST', '/family/values', { name: 'Faith' })
+  const ids: string[] = []
+  for (const m of missions) ids.push(await addMission(page, server, m))
+  return ids
+}
+
+test('a mission is edited beside the journey', async ({ page, server }, info) => {
+  await asAna(page, server, { title: 'Our own home', startYear: 2027, years: 4 })
+  await page.goto('/')
+  await branch(page).locator('.br-hit').click()
+  const title = details(page).getByRole('textbox', { name: 'Mission title' })
+  await expect(title).toHaveValue('Our own home')
+  if (size(info) === 'desktop') expect((await box(page, '[data-panel]')).width).toBe(400)
+  const from = () => branch(page).evaluate(e => (e as HTMLElement).style.getPropertyValue('--d'))
+  const before = Number(await from())
+  await details(page).getByRole('spinbutton', { name: 'Start year' }).fill('2030')
+  await expect.poll(async () => Number(await from())).toBe(before + 3)
+  await expect(title).toHaveValue('Our own home')
+  await noSidewaysScroll(page)
+})
+
+test('a new mission from any page', async ({ page, server }, info) => {
+  await asAna(page, server)
+  let count = 0
+  for (const path of ['/', '/vision', '/values', '/family']) {
+    await page.goto(path)
+    const button = await newMission(page)
+    await (size(info) === 'phone' ? button.click() : button.dblclick())
+    await expect(details(page).getByRole('textbox', { name: 'Mission title' })).toBeFocused()
+    await expect(page).toHaveURL(server.url + path)
+    expect((await family(page, server)).written.mine).toHaveLength(++count)
+  }
+})
+
+test('why no mission can be written now', async ({ page, server }) => {
+  await startFamily(page, server)
+  await page.goto('/')
+  await (await newMission(page)).click()
+  await expect(details(page)).toContainText('Choose at least one value first.')
+  await details(page).getByRole('link', { name: 'Choose your values' }).click()
+  await expect(page).toHaveURL(/\/values$/)
+  await call(page, server, 'POST', '/family/values', { name: 'Faith' })
+  await addMission(page, server, { title: 'Our own home' })
+  await call(page, server, 'POST', '/missions/submit')
+  await page.goto('/')
+  await (await newMission(page)).click()
+  await expect(details(page)).toContainText('Your missions are submitted')
+  await details(page).getByRole('button', { name: 'Reopen my missions' }).click()
+  await details(page).getByRole('button', { name: 'Write a mission' }).click()
+  await expect(details(page).getByRole('textbox', { name: 'Mission title' })).toBeFocused()
+  expect((await family(page, server)).written.mine.map(m => m.submitted)).toEqual([false, false])
+})
+
+test('the partner reopens while their mission is open', async ({ page, browser, server }) => {
+  await asAna(page, server, { title: 'Our own home', years: 4 })
+  const ben = await otherBrowser(browser, server)
+  await joinFamily(ben.page, page, server)
+  await call(page, server, 'POST', '/missions/submit')
+  await ben.page.goto('/')
+  await branch(ben.page).locator('.br-hit').click()
+  await expect(details(ben.page).getByRole('heading', { name: 'Our own home' })).toBeVisible()
+  await call(page, server, 'POST', '/missions/reopen')
+  await expect(ben.page.locator('.toast')).toHaveText('Ana is revising these missions')
+  await expect(details(ben.page)).toHaveCount(0)
+  await expect(branch(ben.page)).toHaveCount(0)
+  await expect(ben.page.locator('body')).not.toContainText('Our own home')
+  await ben.context.close()
+})
+
+test('turning the tablet keeps text and selection', async ({ page, server }, info) => {
+  test.skip(size(info) !== 'tablet', 'tablet only')
+  await asAna(page, server, { title: 'Our own home', years: 4 })
+  await page.goto('/')
+  await branch(page).locator('.br-hit').click()
+  await page.route('**/api/missions/*', r => r.abort())
+  const title = details(page).getByRole('textbox', { name: 'Mission title' })
+  await title.fill('Our own home by the sea')
+  await title.evaluate((e: HTMLInputElement) => e.setSelectionRange(4, 7))
+  for (const width of [1366, 1024]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(details(page)).toHaveAttribute('role', width === 1366 ? 'complementary' : 'dialog')
+    await expect(title).toBeFocused()
+    await expect(title).toHaveValue('Our own home by the sea')
+    expect(await title.evaluate((e: HTMLInputElement) => [e.selectionStart, e.selectionEnd])).toEqual([4, 7])
+  }
+})
+
+test('“+ Milestone” only for one’s own draft', async ({ page, server }, info) => {
+  test.skip(size(info) !== 'desktop', 'beside the canvas only on a wide screen')
+  await asAna(page, server, { title: 'Our own home', years: 4 })
+  await page.goto('/')
+  const key = page.locator('#view').getByRole('button', { name: '+ Milestone' })
+  await expect(key).toHaveCount(0)
+  await branch(page).locator('.br-hit').click()
+  await key.click()
+  await expect(details(page).getByRole('textbox', { name: 'Milestone', exact: true })).toBeFocused()
+  await expect(branch(page).locator('.bead')).toHaveCount(1)
+  await call(page, server, 'POST', '/missions/submit')
+  await expect(key).toHaveCount(0)
 })

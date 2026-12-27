@@ -1,50 +1,12 @@
-import { useState } from 'react'
-import { alignment, type AlignmentFacts } from '../../shared/alignment.ts'
-import type { WrittenMission } from '../../shared/types.ts'
-import { categoryName, FLAGS, flagInfo } from '../../shared/vocabulary.ts'
-import { duration } from '../../shared/years.ts'
-import { api, ApiError } from '../lib/api.ts'
+import type { Role, WrittenMission } from '../../shared/types.ts'
+import { FLAGS, flagInfo } from '../../shared/vocabulary.ts'
+import { useDesk } from '../lib/desk.tsx'
 import { useLang } from '../lib/lang.tsx'
-import { useMe } from '../lib/me.tsx'
-import { FlagMark, Pips } from './marks.tsx'
-import { useToast } from './Toast.tsx'
+import { FlagMark } from './marks.tsx'
+import { MissionCard } from './MissionCard.tsx'
 
-/** Starting, opening and deleting missions, with a family or without. */
-export function useWriting() {
-  const { t } = useLang()
-  const { change, sync } = useMe()
-  const toast = useToast()
-  const [open, setOpen] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const failed = () => toast(t('That did not work. Try again.', 'Tidak berhasil. Coba lagi.'))
-
-  async function write() {
-    if (busy) return
-    setBusy(true)
-    try {
-      const { id } = await api<{ id: string }>('/missions', 'POST')
-      if (await sync()) setOpen(id)
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'full') toast(t('A hundred missions is the most. Delete one to write another.', 'Paling banyak seratus misi. Hapus satu untuk menulis yang lain.'))
-      else failed()
-    }
-    setBusy(false)
-  }
-  async function remove(id: string) {
-    setOpen(null)
-    try {
-      await change(`/missions/${id}`, 'DELETE')
-      toast(t('Mission deleted', 'Misi dihapus'))
-    } catch {
-      toast(t('It was not deleted. Try again.', 'Belum terhapus. Coba lagi.'))
-    }
-  }
-
-  return { open, setOpen, busy, setBusy, write, remove, failed }
-}
-
-export function EmptyList({ busy, write }: { busy: boolean; write(): void }) {
-  const { t } = useLang()
+export function EmptyList() {
+  const { t } = useLang(), { write, busy } = useDesk()
   return (
     <div className="empty">
       <p>{t('No missions yet.', 'Belum ada misi.')}</p>
@@ -54,21 +16,8 @@ export function EmptyList({ busy, write }: { busy: boolean; write(): void }) {
   )
 }
 
-export function MissionList({ missions, facts, onOpen }: { missions: WrittenMission[]; facts: AlignmentFacts; onOpen(id: string): void }) {
-  const { t } = useLang()
-  return (
-    <ul className="mlist">
-      {missions.map(m => (
-        <li key={m.id} className="mrow">
-          <button className="mrow-main" onClick={() => onOpen(m.id)}>
-            <span className="mrow-title">{m.title || t('Untitled mission', 'Misi tanpa judul')}</span>
-            <span className="mrow-meta"><FlagMark flag={m.flag} /><span>{categoryName(m.category, t)}</span><span className="dur">{duration(m.years, t)}</span></span>
-          </button>
-          <Pips alignment={alignment(m, facts)} />
-        </li>
-      ))}
-    </ul>
-  )
+export function MissionList({ missions, by }: { missions: WrittenMission[]; by?: Role }) {
+  return <ul className="mcards">{missions.map(m => <li key={m.id}><MissionCard mission={m} by={by} /></li>)}</ul>
 }
 
 export function FlagTable() {

@@ -95,7 +95,7 @@ test('a family that waits for the partner says so', async ({ page, browser, serv
   const waiting = page.locator('.gcard').filter({ hasText: 'The Lestari Family' })
   await expect(waiting).toContainText('Waiting for the partner to join')
   await waiting.click()
-  await expect(page.locator('.hero')).toContainText('Waiting for the partner to join')
+  await expect(page.locator('.jr-head')).toContainText('Waiting for the partner to join')
   await noSidewaysScroll(page)
 
   const context = await browser.newContext({ baseURL: server.url, locale: 'id-ID' })

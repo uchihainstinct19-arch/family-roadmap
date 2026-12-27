@@ -10,18 +10,18 @@ import { useScreen } from '../../lib/screen.ts'
  */
 export function Panel({ label, open, wide, children }: { label: string; open: boolean; wide?: boolean; children: ReactNode }) {
   const { t } = useLang()
-  const { clear } = useDesk()
+  const { clear, selection } = useDesk()
   const over = useScreen() !== 'desktop'
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!open || !over) return
-    if (!box.current!.contains(document.activeElement)) box.current!.focus()
-  }, [open, over])
+    // What had the focus may have been in the panel and be gone from it.
+    if (open && (over ? !box.current!.contains(document.activeElement) : document.activeElement === document.body)) box.current!.focus({ preventScroll: true })
+  }, [open, over, selection])
   if (over && !open) return null
   return <>
-    {over && <div className="scrim" onClick={clear} />}
-    <div ref={box} data-panel="" className={`side slab ${wide ? 'wide' : ''}`} tabIndex={-1} aria-label={label} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined}>
-      {open && <button className="ic x" onClick={clear} aria-label={t('Close', 'Tutup')}>×</button>}
+    {over && <div className="scrim" onClick={() => clear(true)} />}
+    <div ref={box} data-panel="" data-open={open || undefined} className={`side slab ${wide ? 'wide' : ''}`} tabIndex={-1} aria-label={label} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined}>
+      {open && <button className="ic x" onClick={() => clear()} aria-label={t('Close', 'Tutup')}>×</button>}
       {children}
     </div>
   </>

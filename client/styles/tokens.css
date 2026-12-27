@@ -38,7 +38,7 @@ h1,.sect-head h2,.block-head h2{font-family:var(--serif);font-weight:600;line-he
 .quiet,.why{font-size:13px;color:var(--ink-2)}
 .sec{font:700 14px/1.4 var(--sans);border-top:1px solid var(--hair);padding-top:16px;margin:26px 0 14px}
 .sec em,.field em{font-style:normal;font-weight:500;color:var(--ink-2);text-transform:none;letter-spacing:0}
-.col>.sec:first-child,.dr>.sec:first-child{margin-top:0;border-top:0;padding-top:0}
+.col>.sec:first-child{margin-top:0;border-top:0;padding-top:0}
 .sub{display:block;margin:14px 0 8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--cream);padding:6px 10px;z-index:200}
@@ -77,10 +77,10 @@ input:not([type=checkbox]):not([type=range]):not([type=file]),textarea,select{wi
 input:not([type=checkbox]):not([type=range]):focus,textarea:focus,select:focus{outline:none;box-shadow:var(--well),0 0 0 2px var(--ink)}
 textarea{resize:vertical;line-height:1.5}
 input::placeholder,textarea::placeholder{color:#746C60;opacity:1}
-input:disabled,textarea:disabled,select:disabled{color:var(--ink-2);background:transparent;box-shadow:inset 0 0 0 1px var(--sand);opacity:1;-webkit-text-fill-color:var(--ink-2)}
+input:disabled:not([type=range]),textarea:disabled,select:disabled{color:var(--ink-2);background:transparent;box-shadow:inset 0 0 0 1px var(--sand);opacity:1;-webkit-text-fill-color:var(--ink-2)}
 /* Where it cannot be scrolled with the keyboard or a finger, all of it shows. */
 textarea:disabled{field-sizing:content;resize:none}
-input.big{font:600 23px/1.2 var(--serif)}
+input.big:not([type=checkbox]):not([type=range]):not([type=file]){font:600 23px/1.2 var(--serif)}
 textarea.statement{font:500 clamp(20px,2.3vw,25px)/1.35 var(--serif)}
 .field.short{max-width:160px}
 .frow{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:0 12px;align-items:end}.frow.two{grid-template-columns:1fr 1fr}.frow.end{grid-template-columns:1fr auto}.frow.end .btn{margin-bottom:16px}
@@ -138,9 +138,7 @@ dialog::backdrop{background:rgba(64,48,26,.34);animation:fadeIn .25s}
 html:has(dialog[open]){overflow:hidden}
 dialog.modal-box{width:min(980px,calc(100vw - 24px));margin:auto;max-height:calc(100dvh - 24px);overflow:auto;border-radius:22px;padding:clamp(18px,3vw,28px);animation:fadeUp .3s both}
 dialog.modal-box.small{width:min(500px,calc(100vw - 24px))}.modal-box h2{margin:8px 0 12px}.modal-box.small p{margin-bottom:12px;color:var(--ink-2)}.modal-box .kicker{margin-top:0}
-dialog.drawer{position:fixed;inset:0 0 0 auto;width:min(540px,100vw);max-width:none;max-height:none;height:100dvh;margin:0;padding:0;border-radius:22px 0 0 22px;overflow-y:auto;animation:drawer-in .3s cubic-bezier(.2,.7,.2,1)}
-dialog.drawer .dr{min-height:100%;padding:20px clamp(16px,4vw,28px) 0}
-.dr-head{display:flex;align-items:center;gap:12px;margin-bottom:18px}.dr-head .kicker{margin:0}.dr-head .x{margin-left:auto;flex:none}.dr-head h2,.modal-box h2,dialog.drawer .tld-m h2{font:600 27px/1.15 var(--serif)}
+.dr-head{display:flex;align-items:center;gap:12px;margin-bottom:18px}.dr-head .kicker{margin:0}.dr-head .x{margin-left:auto;flex:none}.dr-head h2,.modal-box h2{font:600 27px/1.15 var(--serif)}
 
 /* ---------- motion ---------- */
 @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}}
@@ -149,7 +147,6 @@ dialog.drawer .dr{min-height:100%;padding:20px clamp(16px,4vw,28px) 0}
 @keyframes draw{from{transform:scaleX(0)}}
 @keyframes pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.12);opacity:1}}
 @keyframes halo{0%{transform:scale(1);opacity:.55}70%,100%{transform:scale(2.1);opacity:0}}
-@keyframes drawer-in{from{transform:translateX(102%)}}
 @keyframes fadeaway{0%,70%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}

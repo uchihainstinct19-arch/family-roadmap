@@ -35,47 +35,15 @@ export function buildTimeline(f: PublicFamily): TimelineData {
 /** Pixels before the first year. */
 export const PAD = 56
 export const MAX_PX_PER_YEAR = 320
-/** From the top of the timeline down to its line. */
-const LINE = 96
-const GAP = 12
-/** Caption sizes far out, midway and close up. */
-const DETAIL = [
-  { min: 78, max: 128, rows: 3, rowHeight: 62, captionHeight: 56 },
-  { min: 104, max: 156, rows: 2, rowHeight: 92, captionHeight: 78 },
-  { min: 128, max: 190, rows: 2, rowHeight: 112, captionHeight: 92 },
-]
-
 /** Room kept after the last year. */
 const TAIL = 40
 
-/** The zoom at which every year and every caption fits in this many pixels. */
-export const fitZoom = (d: TimelineData, visible: number) =>
-  Math.max(1, Math.min((visible - PAD - TAIL) / (d.end - d.start), (visible - PAD - DETAIL[0].min) / Math.max(1, d.years.at(-1)! - d.start)))
+/** The zoom at which every year fits in this many pixels. */
+export const fitZoom = (d: TimelineData, visible: number) => Math.max(1, (visible - PAD - TAIL) / (d.end - d.start))
 
-/** row is -1 where the caption is hidden; its dot still opens the year. */
-export type CaptionLayout = { detail: 0 | 1 | 2; row: Record<number, number>; width: Record<number, number>; height: number }
-
-/**
- * Captions hang left-aligned from their dots. Working right to left, a caption is narrowed to end before the next
- * one, and only when that leaves too little room does it drop a row, so no stem ever crosses a caption.
- */
-export function layoutCaptions(d: TimelineData, pxPerYear: number): CaptionLayout {
-  const detail = pxPerYear >= 140 ? 2 : pxPerYear >= 64 ? 1 : 0
-  const size = DETAIL[detail]
-  const row: Record<number, number> = {}, width: Record<number, number> = {}
-  const placed: { x: number; row: number }[] = []
-  for (const year of d.years.toReversed()) {
-    const x = (year - d.start) * pxPerYear
-    row[year] = -1
-    width[year] = size.max
-    if (detail < 2 && d.items[year].every(i => i.type === 'milestone')) continue
-    const r = 1 + Math.max(-1, ...placed.filter(p => p.x - x < size.min + GAP).map(p => p.row))
-    if (r > size.rows) continue
-    const next = Math.min(...placed.filter(p => p.row >= r).map(p => p.x))
-    row[year] = r
-    width[year] = Math.max(size.min, Math.floor(Math.min(size.max, next - x - GAP, (d.end - year) * pxPerYear + TAIL)))
-    placed.push({ x, row: r })
-  }
-  const deepest = Math.max(0, ...Object.values(row))
-  return { detail, row, width, height: Math.max(290, LINE + 80 + deepest * size.rowHeight + size.captionHeight) }
+/** The years written above the line: all of them close up, round ones further out. The first is always there. */
+export function axisYears(d: TimelineData, pxPerYear: number): number[] {
+  const step = [1, 2, 5, 10, 20, 50].find(n => n * pxPerYear >= 52) ?? 100
+  const round = Array.from({ length: d.end - d.start }, (_, i) => d.start + 1 + i).filter(y => y % step === 0 && (y - d.start) * pxPerYear >= 48)
+  return [d.start, ...round]
 }

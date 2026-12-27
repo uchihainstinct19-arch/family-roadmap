@@ -1,13 +1,10 @@
-import { useEffect } from 'react'
-import type { AlignmentFacts } from '../../shared/alignment.ts'
 import { Aside } from '../components/desk/Panel.tsx'
 import { KeepPanel } from '../components/KeepPanel.tsx'
-import { MissionEditor } from '../components/MissionEditor.tsx'
-import { EmptyList, FlagTable, MissionList, useWriting } from '../components/MissionList.tsx'
+import { EmptyList, FlagTable, MissionList } from '../components/MissionList.tsx'
 import { OwnValues } from '../components/OwnValues.tsx'
 import { PageHead } from '../components/PageHead.tsx'
 import { useStartDialog } from '../components/StartDialog.tsx'
-import { useToast } from '../components/Toast.tsx'
+import { useDesk } from '../lib/desk.tsx'
 import { useLang } from '../lib/lang.tsx'
 import { useMe } from '../lib/me.tsx'
 
@@ -16,15 +13,7 @@ export function MyMissions() {
   const { t } = useLang()
   const { values, missions } = useMe().me!.own
   const start = useStartDialog()
-  const toast = useToast()
-  const { open, setOpen, busy, write, remove } = useWriting()
-  const facts: AlignmentFacts = { values, vision: null, horizonYear: null }
-  const shown = missions.find(m => m.id === open)
-  useEffect(() => {
-    if (!open || shown) return
-    setOpen(null)
-    toast(t('That mission is no longer here', 'Misi itu sudah tidak ada'))
-  }, [open, shown])
+  const { write, busy } = useDesk()
 
   return (
     <section className="page">
@@ -35,9 +24,9 @@ export function MyMissions() {
         <div className="col">
           <div className="sec-row">
             <h2 className="sec">{t('Missions', 'Misi')} · {missions.length}</h2>
-            <button className="btn ghost sm" disabled={busy} onClick={write}>{t('New mission', 'Misi baru')}</button>
+            <button className="key sm" disabled={busy} onClick={write}>+ {t('New mission', 'Misi baru')}</button>
           </div>
-          {missions.length ? <MissionList missions={missions} facts={facts} onOpen={setOpen} /> : <EmptyList busy={busy} write={write} />}
+          {missions.length ? <MissionList missions={missions} /> : <EmptyList />}
           <OwnValues values={values} />
         </div>
         <Aside>
@@ -49,7 +38,6 @@ export function MyMissions() {
         <button className="btn" onClick={() => start.open()}>{t('Start our family', 'Mulai keluarga kami')}</button>
         <span className="why">{t('Did your partner already start one? Ask them for their share link.', 'Pasangan Anda sudah memulai? Minta tautan undangannya.')}</span>
       </footer>
-      {shown && <MissionEditor key={shown.id} mission={shown} values={values} facts={facts} editable state={t('Private draft', 'Draf pribadi')} onClose={() => setOpen(null)} onDelete={() => remove(shown.id)} />}
     </section>
   )
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exampleFamilies } from './examples.ts'
-import { BEND, laneGap, layoutLanes, placeNames, type Lanes } from './lanes.ts'
+import { BEND, laneGap, layoutLanes, placeNames, placeSteps, type Lanes } from './lanes.ts'
 import type { PublicMission } from './types.ts'
 
 const examples = exampleFamilies(en => en)
@@ -70,4 +70,15 @@ test('lanes move closer before they need more room', () => {
   assert.equal(laneGap(2, 500), 58)
   assert.ok(laneGap(6, 500) < 58 && laneGap(6, 500) > 34)
   assert.equal(laneGap(12, 500), 34)
+})
+
+test('a milestone’s name lies beside it where there is room', () => {
+  // Free from 100 to 300; the mission's name takes what is before.
+  const at = (beads: [number, number][]) => placeSteps([[100, 300]], beads.map(([x, width]) => ({ x, width })))
+  assert.deepEqual(at([[110, 60], [200, 60]]), ['right', 'right'])
+  assert.deepEqual(at([[90, 60], [200, 60]]), [null, 'right'], 'not under the mission’s name')
+  assert.deepEqual(at([[290, 80]]), ['left'], 'at the end it turns to the other side')
+  assert.deepEqual(at([[110, 100], [290, 80]]), ['right', 'left'])
+  assert.deepEqual(at([[110, 120], [290, 80]]), ['right', null], 'not over the one before')
+  assert.deepEqual(at([[110, 100], [200, 60]]), [null, 'right'], 'not over the next one')
 })
