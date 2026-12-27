@@ -3,6 +3,7 @@ import type pg from 'pg'
 import { QUADRANTS } from '../shared/vocabulary.ts'
 import { invalid, isId, readBody, readName, readText, readYear } from './input.ts'
 import { createInvitation, revokeInvitation } from './invitations.ts'
+import type { Hub } from './live.ts'
 import { swapRole, updateFamily, type FamilyPatch, type Member } from './setup.ts'
 import { addValue, moveValue, removeValue, writeValueNote } from './values.ts'
 import { addVisionNote, agree, pictureType, readPicture, setPicture, updateVision, type VisionPatch } from './vision.ts'
@@ -40,7 +41,7 @@ function readPatch<P extends object>(readers: Readers<P>, body: Record<string, u
 }
 
 /** Everything a member does to their own family. The person is signed in already. */
-export function familyRoutes({ pool, limitUploads }: { pool: pg.Pool; limitUploads: MiddlewareHandler }) {
+export function familyRoutes({ pool, hub, limitUploads }: { pool: pg.Pool; hub: Hub; limitUploads: MiddlewareHandler }) {
   const app = new Hono<Env>()
 
   app.use(async (c, next) => {
@@ -49,6 +50,7 @@ export function familyRoutes({ pool, limitUploads }: { pool: pg.Pool; limitUploa
     if (!m) return c.json(gone, 404)
     c.set('member', { userId, familyId: m.family_id, role: m.role })
     await next()
+    if (c.req.method !== 'GET' && c.res.ok) hub.changed(m.family_id)
   })
 
   app.patch('/', async c => {

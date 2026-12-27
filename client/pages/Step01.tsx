@@ -4,9 +4,9 @@ import { familyName } from '../../shared/names.ts'
 import { roleLabel } from '../../shared/vocabulary.ts'
 import { Avatar } from '../components/Avatar.tsx'
 import { PageHead } from '../components/PageHead.tsx'
+import { SavedField } from '../components/SavedField.tsx'
 import { SignInOptions } from '../components/SignInOptions.tsx'
 import { useToast } from '../components/Toast.tsx'
-import { api } from '../lib/api.ts'
 import { authClient } from '../lib/auth.ts'
 import { useLang } from '../lib/lang.tsx'
 import { hasLogin, useFamily, useMe } from '../lib/me.tsx'
@@ -14,7 +14,7 @@ import { hasLogin, useFamily, useMe } from '../lib/me.tsx'
 export function Step01() {
   const family = useFamily()
   const { t } = useLang()
-  const { me, config, refresh, sync } = useMe()
+  const { me, config, refresh, change } = useMe()
   const toast = useToast()
   const navigate = useNavigate()
   const { hash } = useLocation()
@@ -25,8 +25,7 @@ export function Step01() {
   async function show(next: boolean) {
     setListed(next)
     try {
-      await api('/family', 'PATCH', { listed: next })
-      await sync()
+      await change('/family', 'PATCH', { listed: next })
     } catch {
       setListed(!next)
       toast(t('That was not saved. Try again.', 'Belum tersimpan. Coba lagi.'))
@@ -67,6 +66,8 @@ export function Step01() {
         <div className="col panel">
           <h2 className="sec">{t('Your family', 'Keluarga Anda')}</h2>
           <div className="field"><span>{t('Family name', 'Nama keluarga')}</span><p className="fact">{familyName(family.name, t)}</p></div>
+          <SavedField label={<>{t('Description', 'Deskripsi')} <em>{t('optional', 'opsional')}</em></>} rows={2} maxLength={240} value={family.description}
+            placeholder={t('A sentence about who you are today', 'Satu kalimat tentang keluarga Anda saat ini')} save={description => change('/family', 'PATCH', { description })} />
           <div className="field"><span>{t('Starting year', 'Tahun mulai')}</span><p className="fact">{family.startingYear}</p></div>
           <label className="check"><input type="checkbox" checked={listed} onChange={e => show(e.target.checked)} /> {t('Show our roadmap in the family gallery', 'Tampilkan peta jalan kami di galeri keluarga')}</label>
           <p className="quiet">

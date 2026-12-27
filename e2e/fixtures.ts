@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import type pg from 'pg'
+import type { MemberFamily, Role } from '../shared/types.ts'
 import { createPool } from '../server/db.ts'
 import { emptyDatabase } from '../server/test/helpers.ts'
 
@@ -65,4 +66,30 @@ export async function signInAs(page: Page, server: Server, userId: string) {
   const post = (path: string, data: object) => page.request.post(`${server.url}/api/auth${path}`, { data, headers: { origin: server.url } })
   await post('/email-otp/send-verification-otp', { email, type: 'sign-in' })
   expect((await post('/sign-in/email-otp', { email, otp: await server.code(email) })).status()).toBe(200)
+}
+
+/** Another person's browser, with the same kind of screen. */
+export async function otherBrowser(browser: Browser, server: Server, options: BrowserContextOptions = {}) {
+  const context = await browser.newContext({ baseURL: server.url, ...options })
+  return { page: await context.newPage(), context }
+}
+
+/** Calls the app's API as whoever the page's browser is signed in as. */
+export async function call(page: Page, server: Server, method: string, path: string, data?: unknown) {
+  const r = await page.request.fetch(`${server.url}/api${path}`, { method, headers: { origin: server.url }, data: data as object })
+  expect(r.ok(), `${method} ${path}: ${r.status()} ${await r.text()}`).toBe(true)
+  return r.status() === 204 ? null : r.json()
+}
+export const family = async (page: Page, server: Server): Promise<MemberFamily> => (await call(page, server, 'GET', '/me')).family
+
+/** Starts a family without going through the pages. */
+export async function startFamily(page: Page, server: Server, name = 'Ana', role: Role = 'wife') {
+  await call(page, server, 'POST', '/auth/sign-in/anonymous', {})
+  await call(page, server, 'POST', '/families', { name, role })
+}
+/** Joins the family that the inviting page's browser belongs to. */
+export async function joinFamily(page: Page, inviter: Page, server: Server, name = 'Ben') {
+  const f = await family(inviter, server)
+  await call(page, server, 'POST', '/auth/sign-in/anonymous', {})
+  await call(page, server, 'POST', `/invitations/${f.invitation!.url!.split('/join/')[1]}/accept`, { name, role: f.role === 'wife' ? 'husband' : 'wife' })
 }

@@ -3,6 +3,7 @@ import { createApp } from './app.ts'
 import { createAuth, migrateAuth } from './auth.ts'
 import { readConfig } from './config.ts'
 import { createPool, migrate } from './db.ts'
+import { createHub } from './live.ts'
 import { createSender } from './mail.ts'
 
 try {
@@ -10,10 +11,14 @@ try {
   const pool = createPool(config.databaseUrl)
   const auth = createAuth(config, pool, createSender(config))
   await migrate(pool, () => migrateAuth(auth))
-  const app = createApp({ config, pool, auth })
+  const hub = createHub()
+  const app = createApp({ config, pool, auth, hub })
   const server = serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, () => console.log(`Family Roadmap is at ${config.baseUrl}`))
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-    process.once(signal, () => server.close(() => pool.end().then(() => process.exit(0))))
+    process.once(signal, () => {
+      server.close(() => pool.end().then(() => process.exit(0)))
+      hub.closeAll()
+    })
   }
 } catch (e) {
   console.error(e)

@@ -637,3 +637,7 @@ legend{padding:0;margin-bottom:6px;font:600 10.5px var(--sans);letter-spacing:.1
 .signin{margin-top:14px}.signin .quiet{margin-bottom:12px}
 #keep{scroll-margin-top:16px}#keep>.quiet{margin-top:16px}
 .poster,.g-thumb b,.brand-t b,.duo b,.g-who b{overflow-wrap:anywhere}
+.save-note{font:500 12px var(--sans);color:var(--mute);min-height:0}.save-note:empty{height:0;margin-top:-6px}
+.save-note.saved{color:var(--ok);animation:fadeaway 3s forwards}.save-note.failed,.save-note.refused{color:var(--warn)}
+@keyframes fadeaway{0%,70%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.save-note.saved{animation:none}}

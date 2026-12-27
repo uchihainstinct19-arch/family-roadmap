@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
 import { secureHeaders } from 'hono/secure-headers'
+import { streamSSE } from 'hono/streaming'
 import type pg from 'pg'
 import { toCard } from '../shared/names.ts'
 import { readMe } from './account.ts'
@@ -14,13 +15,14 @@ import { familyRoutes } from './family-routes.ts'
 import { invalid, readBody, readName } from './input.ts'
 import { acceptInvitation, declineInvitation, readInvitation } from './invitations.ts'
 import { createLimiter } from './limit.ts'
+import type { Hub } from './live.ts'
 import { memberView } from './member-view.ts'
 import { markRead } from './notices.ts'
 
-export type Deps = { config: Config; pool: pg.Pool; auth: Auth }
+export type Deps = { config: Config; pool: pg.Pool; auth: Auth; hub: Hub }
 type Env = { Bindings: Partial<HttpBindings>; Variables: { userId: string | null; address: string } }
 
-export function createApp({ config, pool, auth }: Deps) {
+export function createApp({ config, pool, auth, hub }: Deps) {
   const app = new Hono<Env>()
   const origin = new URL(config.baseUrl).origin
 
@@ -141,16 +143,36 @@ export function createApp({ config, pool, auth }: Deps) {
     if (body.role !== 'wife' && body.role !== 'husband') return c.json(invalid('role'), 400)
     const joined = await acceptInvitation(pool, c.req.param('token'), c.get('userId'), { name, role: body.role })
     if (typeof joined === 'string') return c.json({ error: joined }, joined === 'not_found' ? 404 : 409)
+    hub.changed(joined.familyId)
+    if (joined.closedFamily) hub.changed(joined.closedFamily)
     return c.json({ missions: joined.missions, values: joined.values })
   })
   api.post('/invitations/:token/decline', async c => {
     const declined = await declineInvitation(pool, c.req.param('token'), c.get('userId'))
     if (typeof declined === 'string') return c.json({ error: declined }, declined === 'not_found' ? 404 : 409)
+    hub.changed(declined.familyId)
     return c.body(null, 204)
   })
 
+  /** Stays open and says when the family changed. The page then reads its snapshot again. */
+  api.get('/events', signedIn, async c => {
+    const { rows: [m] } = await pool.query('select family_id from family_member where user_id = $1', [c.get('userId')])
+    if (!m) return c.json({ error: 'not_found' }, 404)
+    return streamSSE(c, async stream => {
+      const ended = Promise.withResolvers<void>()
+      stream.onAbort(ended.resolve)
+      const leave = hub.add(m.family_id, { send: () => { stream.writeSSE({ event: 'changed', data: '' }) }, close: ended.resolve })
+      // A line now and then shows proxies that the connection is in use.
+      stream.write(': \n\n')
+      const beat = setInterval(() => { stream.write(': \n\n') }, 25_000)
+      await ended.promise
+      clearInterval(beat)
+      leave()
+    })
+  })
+
   api.use('/family/*', signedIn)
-  api.route('/family', familyRoutes({ pool, limitUploads: limited(20, 10) }))
+  api.route('/family', familyRoutes({ pool, hub, limitUploads: limited(20, 10) }))
 
   api.delete('/other-start/:id', signedIn, async c => {
     await pool.query('delete from family where other_start_of = $1 and public_id = $2', [c.get('userId'), c.req.param('id')])

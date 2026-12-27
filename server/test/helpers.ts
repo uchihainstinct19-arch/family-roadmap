@@ -3,6 +3,7 @@ import { createApp } from '../app.ts'
 import { readConfig } from '../config.ts'
 import { createAuth, migrateAuth } from '../auth.ts'
 import { createPool, migrate } from '../db.ts'
+import { createHub, type Hub } from '../live.ts'
 import type { SendCode } from '../mail.ts'
 
 const TEST_URL = process.env.TEST_DATABASE_URL ?? 'postgres://roadmap:roadmap@127.0.0.1:5435/roadmap_test'
@@ -28,6 +29,7 @@ export async function emptyDatabase(url = TEST_URL): Promise<string> {
 export type TestApp = {
   app: ReturnType<typeof createApp>
   pool: pg.Pool
+  hub: Hub
   codes: Map<string, string>
   close(): Promise<void>
 }
@@ -45,8 +47,9 @@ export async function testApp(env: NodeJS.ProcessEnv = {}, send?: SendCode): Pro
   const codes = new Map<string, string>()
   const auth = createAuth(config, pool, send ?? (async (to, code) => { codes.set(to, code) }))
   await migrate(pool, () => migrateAuth(auth))
-  const app = createApp({ config, pool, auth })
-  return { app, pool, codes, close: () => pool.end() }
+  const hub = createHub()
+  const app = createApp({ config, pool, auth, hub })
+  return { app, pool, hub, codes, close: () => pool.end() }
 }
 
 /** A browser: keeps its own cookies and sends the app's address as its origin. */

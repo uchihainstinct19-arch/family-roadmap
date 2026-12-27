@@ -16,6 +16,8 @@ export async function api<R = void>(path: string, method = 'GET', body?: unknown
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+    // A change sent while the page closes still arrives.
+    keepalive: method !== 'GET',
   }).catch(() => { throw new ApiError(0, 'offline') })
   const data = r.status === 204 ? undefined : await r.json().catch(() => null)
   if (!r.ok) throw new ApiError(r.status, data?.error ?? 'unknown', data?.field)

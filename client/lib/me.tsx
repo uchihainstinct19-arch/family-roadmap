@@ -9,8 +9,10 @@ type MeValue = {
   me: Me | null; config: AppConfig; loading: boolean; failed: boolean
   /** Reads who is here again. Gives null when nobody is, and throws when the server was not reached. */
   refresh(): Promise<Me | null>
-  /** Reads it again quietly, after a change here or by the partner. What is on screen stays when that fails. */
-  sync(): Promise<void>
+  /** Reads it again quietly, after a change here or by the partner. Gives false, and keeps what is on screen, when that fails. */
+  sync(): Promise<boolean>
+  /** Changes something, then reads everything again. Gives what `sync` gives; throws when the change was not made. */
+  change(path: string, method: string, body?: unknown): Promise<boolean>
   chooseLanguage(l: Lang): void
 }
 /** Whether this server offers any way to sign in. */
@@ -49,24 +51,49 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const sync = useCallback(async () => {
     const answer = await read().catch(() => null)
     if (answer && !answer.stale) setState(s => ({ ...s, me: answer.me }))
+    return answer !== null
   }, [read])
+  const change = useCallback(async (path: string, method: string, body?: unknown) => {
+    await api(path, method, body)
+    return sync()
+  }, [sync])
   useEffect(() => { refresh().catch(() => {}) }, [refresh])
 
   const { me } = state
+  const familyId = me?.family?.id
+  useEffect(() => {
+    if (!familyId) return
+    let source: EventSource | null = null, retry = 0
+    const stop = () => { clearTimeout(retry); source?.close(); source = null }
+    // Browsers allow few connections to one site, so only a page that can be seen holds one.
+    const start = () => {
+      stop()
+      if (document.hidden) return
+      source = new EventSource('/api/events')
+      source.addEventListener('open', sync)
+      source.addEventListener('changed', sync)
+      // It connects again by itself after a break, but gives up when a restarting server answers with an error.
+      source.addEventListener('error', () => { if (source?.readyState === EventSource.CLOSED) retry = window.setTimeout(start, 5_000) })
+    }
+    start()
+    document.addEventListener('visibilitychange', start)
+    return () => { document.removeEventListener('visibilitychange', start); stop() }
+  }, [familyId, sync])
+
   useEffect(() => {
     // The first language an account sees becomes its remembered one.
     if (me && !me.language) api('/me', 'PATCH', { language: lang }).catch(() => {})
   }, [me, lang])
 
   const value = useMemo<MeValue>(() => ({
-    ...state, refresh, sync,
+    ...state, refresh, sync, change,
     chooseLanguage(l) {
       setLang(l)
       if (!state.me) return
       setState(s => ({ ...s, me: s.me && { ...s.me, language: l } }))
       api('/me', 'PATCH', { language: l }).catch(() => {})
     },
-  }), [state, refresh, sync, setLang])
+  }), [state, refresh, sync, change, setLang])
   return <MeContext value={value}>{children}</MeContext>
 }
 
