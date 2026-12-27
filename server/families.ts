@@ -6,6 +6,8 @@ import { tx } from './db.ts'
 import { isId } from './input.ts'
 import { copyInto } from './copy.ts'
 import { newInvitation } from './invitations.ts'
+import { lockWriter } from './missions.ts'
+import { bringOwn } from './own.ts'
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 export const newPublicId = () => Array.from({ length: 10 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')
@@ -13,15 +15,17 @@ export const newPublicId = () => Array.from({ length: 10 }, () => ALPHABET[rando
 /** From October on, a new family starts with the coming year. */
 const firstYear = (now = new Date()) => now.getFullYear() + (now.getMonth() >= 9 ? 1 : 0)
 
-/** Starts a family, or returns the one this person already has. */
+/** Starts a family with whatever the person wrote before, or returns the one they already have. */
 export async function createFamily(pool: pg.Pool, userId: string, input: { name: string; role: Role }, source?: PublicFamily): Promise<{ publicId: string }> {
   try {
     return await tx(pool, async c => {
+      await lockWriter(c, userId)
       const publicId = newPublicId(), startingYear = firstYear()
       const { rows: [f] } = await c.query(
         'insert into family (public_id, starting_year, created_by, created_name) values ($1, $2, $3, $4) returning id', [publicId, startingYear, userId, input.name])
       await c.query('insert into family_member (family_id, user_id, role, name) values ($1, $2, $3, $4)', [f.id, userId, input.role, input.name])
       if (source) await copyInto(c, { id: f.id, startingYear }, userId, source)
+      await bringOwn(c, userId, f.id)
       await newInvitation(c, f.id)
       return { publicId }
     })

@@ -6,6 +6,7 @@ import type { Hub } from './live.ts'
 import {
   addMilestone, addMission, removeMilestone, removeMission, reopenMissions, submitMissions, updateMilestone, updateMission, type MilestonePatch, type MissionPatch, type Outcome, type Writer,
 } from './missions.ts'
+import { adoptMission } from './own.ts'
 
 const gone = { error: 'not_found' }
 type Env = { Variables: { userId: string; writer: Writer; tellBoth: boolean } }
@@ -68,6 +69,13 @@ export function missionRoutes({ pool, hub }: { pool: pg.Pool; hub: Hub }) {
     added === null ? c.json(gone, 404) : typeof added === 'string' ? c.json({ error: added }, 409) : c.json(added, 201)
 
   app.post('/', async c => created(c, await addMission(pool, c.get('writer'))))
+
+  app.post('/:id/adopt', async c => {
+    const { userId, familyId } = c.get('writer')
+    if (!familyId) return c.json({ error: 'no_family' }, 409)
+    const adopted = await adoptMission(pool, { userId, familyId }, c.req.param('id'))
+    return adopted === null ? c.json(gone, 404) : typeof adopted === 'string' ? c.json({ error: adopted }, 409) : c.json(adopted)
+  })
 
   app.patch('/:id', async c => {
     const patch = readPatch(MISSION, await readBody(c.req))

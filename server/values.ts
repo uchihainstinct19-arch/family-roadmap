@@ -2,19 +2,24 @@ import type pg from 'pg'
 import { presetNamed, valueKey } from '../shared/names.ts'
 import type { Quadrant } from '../shared/types.ts'
 import { tx } from './db.ts'
+import { lockWriter, type Writer } from './missions.ts'
 import { lockFamily, type Member } from './setup.ts'
 
 const MOST = 30
 
-export const addValue = (pool: pg.Pool, m: Member, name: string): Promise<{ id: string } | 'duplicate' | 'full'> => tx(pool, async c => {
-  await lockFamily(c, m.familyId)
-  const { rows } = await c.query('select preset_key as "presetKey", name, position from family_value where family_id = $1', [m.familyId])
+/** Adds a value to the family, or to the person's own list when they have none. */
+export const addValue = (pool: pg.Pool, w: Writer, name: string): Promise<{ id: string } | 'duplicate' | 'full'> => tx(pool, async c => {
+  const place = [w.familyId, w.familyId ? null : w.userId]
+  if (w.familyId) await lockFamily(c, w.familyId)
+  else await lockWriter(c, w.userId)
+  const { rows } = await c.query(
+    'select preset_key as "presetKey", name, position from family_value where family_id is not distinct from $1::uuid and owner_user_id is not distinct from $2', place)
   const preset = presetNamed(name)
   const value = { presetKey: preset?.key ?? null, name: preset?.en ?? name }
   if (rows.some(v => valueKey(v) === valueKey(value))) return 'duplicate'
   if (rows.length >= MOST) return 'full'
-  const { rows: [{ id }] } = await c.query('insert into family_value (family_id, preset_key, name, position) values ($1, $2, $3, $4) returning id',
-    [m.familyId, value.presetKey, value.name, Math.max(-1, ...rows.map(v => v.position)) + 1])
+  const { rows: [{ id }] } = await c.query('insert into family_value (family_id, owner_user_id, preset_key, name, position) values ($1, $2, $3, $4, $5) returning id',
+    [...place, value.presetKey, value.name, Math.max(-1, ...rows.map(v => v.position)) + 1])
   return { id }
 })
 
@@ -41,3 +46,7 @@ export const removeValue = (pool: pg.Pool, m: Member, id: string): Promise<boole
   await c.query('update family_vision set value_ids = array_remove(value_ids, $2) where family_id = $1', [m.familyId, id])
   return true
 })
+
+export async function removeOwnValue(pool: pg.Pool, userId: string, id: string): Promise<boolean> {
+  return Boolean((await pool.query('delete from family_value where id = $1 and owner_user_id = $2', [id, userId])).rowCount)
+}

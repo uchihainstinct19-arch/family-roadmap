@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto'
 import type pg from 'pg'
-import { otherRole, valueKey } from '../shared/names.ts'
+import { otherRole } from '../shared/names.ts'
 import type { FamilyName, Flag, Invitation, Role } from '../shared/types.ts'
 import { tx } from './db.ts'
 import { notify } from './notices.ts'
+import { bringValues } from './own.ts'
 import { lockFamily, type Member } from './setup.ts'
 
 /** Makes a share link that works once within seven days. */
@@ -92,41 +93,18 @@ export const acceptInvitation = (pool: pg.Pool, token: string, userId: string, i
       `update invitation set status = 'accepted' where id = $1 and status = 'pending' and expires_at > now()`, [seen.id])
     if (!taken) return 'not_open'
 
-    const values = await bringValues(c, userId, soloFamily, familyId)
-    const { rowCount: missions } = await c.query(
-      `update mission m set family_id = $3, submitted_at = coalesce(submitted_at, now()), planned = false where ${COMING}`, [userId, soloFamily, familyId])
+    const { rows: coming } = await c.query<{ id: string }>(`select id from mission m where ${COMING}`, [userId, soloFamily])
+    const missions = coming.map(m => m.id)
+    const { rows: used } = await c.query<{ id: string }>(
+      'select id from family_value v where exists (select 1 from mission_value x where x.family_value_id = v.id and x.mission_id = any($1::uuid[]))', [missions])
+    const { added: values } = await bringValues(c, { values: used.map(v => v.id), missions, familyId, add: true })
+    await c.query('update mission set family_id = $2, submitted_at = coalesce(submitted_at, now()), planned = false where id = any($1::uuid[])', [missions, familyId])
     if (soloFamily) await c.query('delete from family where id = $1', [soloFamily])
     await c.query('insert into family_member (family_id, user_id, role, name) values ($1, $2, $3, $4)', [familyId, userId, input.role, input.name])
     await c.query(`update family set pending_partner_name = '' where id = $1`, [familyId])
-    await notify(c, familyId, 'joined', { name: input.name, missions: missions ?? 0, values }, { except: userId })
-    return { familyId, closedFamily: soloFamily, missions: missions ?? 0, values }
+    await notify(c, familyId, 'joined', { name: input.name, missions: missions.length, values }, { except: userId })
+    return { familyId, closedFamily: soloFamily, missions: missions.length, values }
   })
-
-/** Points the coming missions at the family's own values. Those it lacks are added, not placed yet. Gives how many. */
-async function bringValues(c: pg.PoolClient, userId: string, soloFamily: string | null, familyId: string): Promise<number> {
-  type Row = { id: string; preset_key: string | null; name: string; position: number }
-  const key = (v: Row) => valueKey({ presetKey: v.preset_key, name: v.name })
-  const { rows: there } = await c.query<Row>('select id, preset_key, name, position from family_value where family_id = $1', [familyId])
-  const known = new Map(there.map(v => [key(v), v.id]))
-  let position = Math.max(-1, ...there.map(v => v.position)), added = 0
-  const { rows: used } = await c.query<Row>(
-    `select id, preset_key, name, position from family_value v
-     where exists (select 1 from mission_value x join mission m on m.id = x.mission_id where x.family_value_id = v.id and ${COMING})
-     order by position, id`, [userId, soloFamily])
-  for (const v of used) {
-    let to = known.get(key(v))
-    if (!to) {
-      const { rows: [created] } = await c.query(
-        'insert into family_value (family_id, preset_key, name, position) values ($1, $2, $3, $4) returning id', [familyId, v.preset_key, v.name, ++position])
-      to = created.id as string
-      known.set(key(v), to)
-      added++
-    }
-    await c.query('insert into mission_value select mission_id, $2 from mission_value where family_value_id = $1 on conflict do nothing', [v.id, to])
-    await c.query('delete from family_value where id = $1', [v.id])
-  }
-  return added
-}
 
 export const declineInvitation = (pool: pg.Pool, token: string, userId: string | null): Promise<{ familyId: string } | 'not_found' | 'not_open' | 'own'> =>
   tx(pool, async c => {

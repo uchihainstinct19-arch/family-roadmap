@@ -13,13 +13,14 @@ import type { Config } from './config.ts'
 import { readSource } from './copy.ts'
 import { createFamily, readFamily, readGallery, type Gallery } from './families.ts'
 import { familyRoutes } from './family-routes.ts'
-import { invalid, readBody, readName } from './input.ts'
+import { invalid, isId, readBody, readName } from './input.ts'
 import { acceptInvitation, declineInvitation, readInvitation } from './invitations.ts'
 import { createLimiter } from './limit.ts'
 import type { Hub } from './live.ts'
 import { memberView } from './member-view.ts'
 import { missionRoutes } from './mission-routes.ts'
 import { markRead } from './notices.ts'
+import { addValue, removeOwnValue } from './values.ts'
 
 export type Deps = { config: Config; pool: pg.Pool; auth: Auth; hub: Hub }
 type Env = { Bindings: Partial<HttpBindings>; Variables: { userId: string | null; address: string } }
@@ -185,6 +186,24 @@ export function createApp({ config, pool, auth, hub }: Deps) {
 
   api.use('/missions/*', signedIn)
   api.route('/missions', missionRoutes({ pool, hub }))
+
+  // The values of someone who has no family yet.
+  api.use('/own/*', signedIn)
+  api.post('/own/values', async c => {
+    const userId = c.get('userId')!, name = readName((await readBody(c.req)).name, 40)
+    if (!name) return c.json(invalid('name'), 400)
+    if ((await pool.query('select 1 from family_member where user_id = $1', [userId])).rowCount) return c.json({ error: 'in_family' }, 409)
+    const added = await addValue(pool, { userId, familyId: null }, name)
+    if (typeof added === 'string') return c.json({ error: added }, 409)
+    hub.changed(userId)
+    return c.json(added, 201)
+  })
+  api.delete('/own/values/:id', async c => {
+    const userId = c.get('userId')!, id = c.req.param('id')
+    if (!isId(id) || !await removeOwnValue(pool, userId, id)) return c.json({ error: 'not_found' }, 404)
+    hub.changed(userId)
+    return c.body(null, 204)
+  })
 
   api.delete('/other-start/:id', signedIn, async c => {
     await pool.query('delete from family where other_start_of = $1 and public_id = $2', [c.get('userId'), c.req.param('id')])

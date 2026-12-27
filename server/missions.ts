@@ -11,7 +11,8 @@ export type MilestonePatch = Partial<{ title: string; after: number }>
 /** Null when there is no such mission of theirs. */
 export type Outcome = 'ok' | 'submitted' | null
 
-const MOST_MISSIONS = 100, MOST_MILESTONES = 30
+export const MOST_MISSIONS = 100
+const MOST_MILESTONES = 30
 const COLUMN: Record<Flag, Column> = { must: 'must', want: 'want', can: 'could' }
 
 /**
