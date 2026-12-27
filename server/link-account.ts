@@ -24,8 +24,9 @@ async function setAside(c: pg.PoolClient, familyId: string, from: string, to: st
   const { rows: [partner] } = await c.query<{ user_id: string }>('select user_id from family_member where family_id = $1', [familyId])
   if (partner) {
     await c.query('update mission set owner_user_id = $3 where family_id = $1 and owner_user_id = $2 and shared', [familyId, from, partner.user_id])
-    // Published versions hold the missions of the person who left.
+    // Published versions hold the missions of the person who left, so the roadmap comes down.
     await c.query('delete from roadmap_version where family_id = $1', [familyId])
+    await c.query('update family set listed_in_gallery = false where id = $1', [familyId])
   } else {
     await c.query('update family set other_start_of = $2, listed_in_gallery = false where id = $1', [familyId, to])
   }

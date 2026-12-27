@@ -1,6 +1,7 @@
 import type { HttpBindings } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
 import { secureHeaders } from 'hono/secure-headers'
 import type pg from 'pg'
@@ -21,7 +22,10 @@ const readBody = async (req: { json(): Promise<unknown> }): Promise<Record<strin
 function readName(v: unknown): string | null {
   if (typeof v !== 'string') return null
   const name = v.trim()
-  return name && [...name].length <= 30 && !/\p{Cc}/u.test(name) ? name : null
+  const visible = name.replace(/[\p{Default_Ignorable_Code_Point}\s]/gu, '')
+  // Control characters, and the ones that turn the direction of the text around them.
+  const harmful = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(name)
+  return visible && !harmful && [...name].length <= 30 ? name : null
 }
 
 export function createApp({ config, pool, auth }: Deps) {
@@ -38,6 +42,7 @@ export function createApp({ config, pool, auth }: Deps) {
   app.use('/f/*', noindex)
   app.use('/api/families/*', noindex)
   app.use('/api/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store') })
+  app.use('/api/*', bodyLimit({ maxSize: 100 * 1024, onError: c => c.json({ error: 'too_large' }, 413) }))
 
   app.get('/health', async c => {
     try {
@@ -121,8 +126,8 @@ export function createApp({ config, pool, auth }: Deps) {
     return await setListed(pool, c.get('userId'), body.listed) ? c.body(null, 204) : c.json({ error: 'not_found' }, 404)
   })
 
-  api.delete('/other-start', signedIn, async c => {
-    await pool.query('delete from family where other_start_of = $1', [c.get('userId')])
+  api.delete('/other-start/:id', signedIn, async c => {
+    await pool.query('delete from family where other_start_of = $1 and public_id = $2', [c.get('userId'), c.req.param('id')])
     return c.body(null, 204)
   })
 
@@ -133,7 +138,10 @@ export function createApp({ config, pool, auth }: Deps) {
     root: './client/dist',
     onFound: (_path, c) => { c.header('Cache-Control', 'public, max-age=31536000, immutable') },
   }))
-  app.use('*', serveStatic({ root: './client/dist' }))
+  // A page kept from before an update asks for files that are gone. It must not get the page itself as a script.
+  app.all('/assets/*', c => c.notFound())
+  const page = createMiddleware(async (c, next) => { await next(); c.header('Cache-Control', 'no-cache') })
+  app.use('*', page, serveStatic({ root: './client/dist' }))
   app.get('*', serveStatic({ path: './client/dist/index.html' }))
 
   app.onError((e, c) => {

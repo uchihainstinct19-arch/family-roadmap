@@ -18,6 +18,7 @@ export function SignInOptions({ onDone }: { onDone(): Promise<void> }) {
   function explain(e: Failure) {
     if (e.code === 'INVALID_OTP' || e.code === 'OTP_EXPIRED') return t('That code is not right. Check it, or send a new one.', 'Kode itu tidak cocok. Periksa lagi, atau kirim kode baru.')
     if (e.code === 'TOO_MANY_ATTEMPTS') return t('Too many tries with that code. Send a new one.', 'Terlalu banyak percobaan dengan kode itu. Kirim kode baru.')
+    if (e.code === 'MAIL_FAILED') return t('The email could not be sent. Try again in a few minutes.', 'Email tidak bisa dikirim. Coba lagi beberapa menit lagi.')
     if (e.status === 429) return t('Too many tries. Wait a few minutes, then try again.', 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.')
     if (e.code === 'INVALID_EMAIL') return t('Check the email address.', 'Periksa alamat emailnya.')
     return t('That did not work. Check your connection and try again.', 'Tidak berhasil. Periksa koneksi Anda dan coba lagi.')

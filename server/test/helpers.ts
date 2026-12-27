@@ -3,6 +3,7 @@ import { createApp } from '../app.ts'
 import { readConfig } from '../config.ts'
 import { createAuth, migrateAuth } from '../auth.ts'
 import { createPool, migrate } from '../db.ts'
+import type { SendCode } from '../mail.ts'
 
 const TEST_URL = process.env.TEST_DATABASE_URL ?? 'postgres://roadmap:roadmap@127.0.0.1:5435/roadmap_test'
 
@@ -31,7 +32,7 @@ export type TestApp = {
   close(): Promise<void>
 }
 
-export async function testApp(env: NodeJS.ProcessEnv = {}): Promise<TestApp> {
+export async function testApp(env: NodeJS.ProcessEnv = {}, send?: SendCode): Promise<TestApp> {
   const config = readConfig({
     DATABASE_URL: await emptyDatabase(),
     BETTER_AUTH_SECRET: 'test-secret-'.repeat(4),
@@ -42,7 +43,7 @@ export async function testApp(env: NodeJS.ProcessEnv = {}): Promise<TestApp> {
   })
   const pool = createPool(config.databaseUrl)
   const codes = new Map<string, string>()
-  const auth = createAuth(config, pool, async (to, code) => { codes.set(to, code) })
+  const auth = createAuth(config, pool, send ?? (async (to, code) => { codes.set(to, code) }))
   await migrate(pool, () => migrateAuth(auth))
   const app = createApp({ config, pool, auth })
   return { app, pool, codes, close: () => pool.end() }

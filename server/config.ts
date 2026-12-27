@@ -1,4 +1,4 @@
-/** Works out of the box on a computer. Refused on any https address. */
+/** Works out of the box on a computer. Refused on Railway and on any https address. */
 export const LOCAL_SECRET = 'local-development-secret-not-for-production'
 
 type Keys = { clientId: string; clientSecret: string }
@@ -25,7 +25,9 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
 
   const baseUrl = env.BETTER_AUTH_URL!.replace(/\/+$/, '')
   const mailLogCodes = env.MAIL_LOG_CODES === 'true'
-  if (new URL(baseUrl).protocol === 'https:') {
+  if (!/^https?:\/\//.test(baseUrl) || !URL.canParse(baseUrl)) throw new Error('BETTER_AUTH_URL must be the full address, starting with https://')
+  const onRailway = Boolean(env.RAILWAY_ENVIRONMENT_ID)
+  if (onRailway || baseUrl.startsWith('https:')) {
     if (env.BETTER_AUTH_SECRET === LOCAL_SECRET) throw new Error('BETTER_AUTH_SECRET is still the local default. Set your own.')
     if (mailLogCodes) throw new Error('MAIL_LOG_CODES prints login codes to the log. Turn it off on a public address.')
     if (env.RATE_LIMIT === 'false') throw new Error('RATE_LIMIT can be turned off only on a local address.')
@@ -41,6 +43,6 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     mailLogCodes,
     rateLimit: env.RATE_LIMIT !== 'false',
     showExamples: env.SHOW_EXAMPLES !== 'false',
-    onRailway: Boolean(env.RAILWAY_ENVIRONMENT_ID),
+    onRailway,
   }
 }

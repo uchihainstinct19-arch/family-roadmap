@@ -20,8 +20,8 @@ export function OtherStart() {
   async function remove() {
     setBusy(true)
     try {
-      await api('/other-start', 'DELETE')
-      await refresh()
+      await api(`/other-start/${other!.id}`, 'DELETE')
+      await refresh().catch(() => {})
       navigate('/')
     } catch {
       setBusy(false)

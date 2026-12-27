@@ -11,7 +11,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     clearTimeout(timer.current)
     setText(t)
     setOn(true)
-    timer.current = window.setTimeout(() => setOn(false), 2600)
+    timer.current = window.setTimeout(() => setOn(false), Math.max(2600, t.length * 70))
   }, [])
   return (
     <ToastContext value={show}>

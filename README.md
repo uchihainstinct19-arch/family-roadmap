@@ -52,7 +52,7 @@ Railway does not read `docker-compose.yml`. It builds the `Dockerfile`, and its 
    | `BETTER_AUTH_SECRET` | the output of `openssl rand -base64 32` |
    | `PORT` | `3300` |
 
-4. Under Networking, generate a domain for port 3300. Set `BETTER_AUTH_URL` to it, including `https://` and without a slash at the end, then redeploy.
+4. Under Networking, generate a domain for port 3300. Set `BETTER_AUTH_URL` to it, including `https://` and without a slash at the end, then redeploy. Until then the app stops at start-up and names the variable it is missing, so failed first deploys are expected.
 5. Set up at least one way to log in. **Without one, a person who loses their browser data loses their family for good.**
 
    | Login | Variables | Callback to register with the provider |

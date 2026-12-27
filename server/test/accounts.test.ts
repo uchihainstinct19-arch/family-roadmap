@@ -130,7 +130,7 @@ test('an existing family wins over a new start, and nothing is lost', async () =
   await other.signInWithCode('ana@example.com')
   const me = await other.me()
   assert.equal(me.family.id, first)
-  assert.deepEqual(me.otherStart, { name: { auto: true, names: ['Ana again'] }, description: '' })
+  assert.deepEqual(me.otherStart, { id: (await one('select public_id from family where id = $1', [familyId])).public_id, name: { auto: true, names: ['Ana again'] }, description: '' })
 
   const owner = await one(`select id from "user" where email = 'ana@example.com'`)
   const m = await one('select * from mission where id = $1', [missionId])
@@ -144,7 +144,7 @@ test('an existing family wins over a new start, and nothing is lost', async () =
   assert.equal(v.family_id, null)
   assert.equal((await one('select listed_in_gallery from family where id = $1', [familyId])).listed_in_gallery, false)
 
-  assert.equal((await other.del('/api/other-start')).status, 204)
+  assert.equal((await other.del(`/api/other-start/${me.otherStart.id}`)).status, 204)
   assert.equal((await other.me()).otherStart, null)
   assert.equal(await total('family'), 1)
   assert.equal(await total('mission'), 1)
@@ -160,7 +160,8 @@ test('a new start with a partner stays with the partner', async () => {
 
   assert.equal((await other.me()).otherStart, null)
   const f = await one('select * from family where id = $1', [familyId])
-  assert.equal(f.listed_in_gallery, true)
+  // The published roadmap comes down when a partner leaves; the one who stays can show the family again.
+  assert.equal(f.listed_in_gallery, false)
   assert.equal(f.other_start_of, null)
   const { rows } = await t.pool.query('select user_id from family_member where family_id = $1', [familyId])
   assert.deepEqual(rows, [{ user_id: 'ben' }])
@@ -207,14 +208,77 @@ test('using the app renews the sign-in cookie', async () => {
   assert.match((await ana.get('/api/me')).headers.get('set-cookie') ?? '', /session_token=.*Max-Age=31536000/)
 })
 
-test('making accounts in bulk is stopped', async () => {
+test('making accounts in bulk is stopped, whatever address the visitor claims', async () => {
   const limited = await testApp({ RATE_LIMIT: 'true' })
   try {
-    const statuses = []
-    for (let i = 0; i < 21; i++) statuses.push((await client(limited).post('/api/auth/sign-in/anonymous')).status)
-    assert.deepEqual([...new Set(statuses.slice(0, 20))], [200])
-    assert.equal(statuses[20], 429)
+    const statuses: number[] = []
+    for (let i = 0; i < 61; i++) {
+      const r = await limited.app.request('/api/auth/sign-in/anonymous', {
+        method: 'POST', body: '{}', headers: { origin: 'http://localhost:3300', 'content-type': 'application/json', 'x-real-ip': `203.0.113.${i}` },
+      })
+      statuses.push(r.status)
+    }
+    assert.deepEqual([...new Set(statuses.slice(0, 60))], [200])
+    assert.equal(statuses[60], 429)
   } finally {
     await limited.close()
   }
+})
+
+test('people sharing one connection can sign in at the same time', async () => {
+  const limited = await testApp({ RATE_LIMIT: 'true' })
+  try {
+    for (let i = 0; i < 12; i++) await client(limited).signInWithCode(`guest${i}@example.com`)
+  } finally {
+    await limited.close()
+  }
+})
+
+test('a code that could not be sent is an error', async () => {
+  let working = false
+  const broken = await testApp({}, async () => { if (!working) throw new Error('Resend answered 403') })
+  try {
+    const ask = () => client(broken).post('/api/auth/email-otp/send-verification-otp', { email: 'ana@example.com', type: 'sign-in' })
+    const r = await ask()
+    assert.equal(r.status, 502)
+    assert.equal((await r.json() as any).code, 'MAIL_FAILED')
+    working = true
+    assert.equal((await ask()).status, 200)
+  } finally {
+    await broken.close()
+  }
+})
+
+test('names nobody can see are refused, emoji are not', async () => {
+  const ana = client(t)
+  await ana.anonymous()
+  for (const name of ['\u200B', '\u2060\u00AD', '\u3164', 'Ana\u202E', '\u2066Ana']) {
+    assert.equal((await ana.post('/api/families', { name, role: 'wife' })).status, 400, JSON.stringify(name))
+  }
+  assert.equal((await ana.post('/api/families', { name: '👩‍👧 Ana', role: 'wife' })).status, 201)
+  assert.equal((await ana.me()).name, '👩‍👧 Ana')
+})
+
+test('only the set-aside family that was named is removed', async () => {
+  const { other } = await secondStart()
+  await other.signInWithCode('ana@example.com')
+  const first = (await other.me()).otherStart.id
+  const third = client(t)
+  await third.startFamily('Third', 'wife')
+  await third.signInWithCode('ana@example.com')
+  const shown = (await third.me()).otherStart
+  assert.deepEqual(shown.name.names, ['Third'])
+  assert.equal((await client(t).del(`/api/other-start/${first}`)).status, 401)
+  const stranger = client(t)
+  await stranger.anonymous()
+  await stranger.del(`/api/other-start/${first}`)
+  await third.del(`/api/other-start/${shown.id}`)
+  assert.equal((await third.me()).otherStart.id, first)
+})
+
+test('an oversized request is refused', async () => {
+  const ana = client(t)
+  await ana.anonymous()
+  assert.equal((await ana.post('/api/families', { name: 'Ana', role: 'wife', x: 'x'.repeat(200_000) })).status, 413)
+  assert.equal((await ana.post('/api/auth/sign-in/anonymous', { x: 'x'.repeat(200_000) })).status, 413)
 })

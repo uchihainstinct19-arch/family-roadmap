@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { Header } from './components/Header.tsx'
 import { KeepBanner } from './components/KeepBanner.tsx'
+import { LoadState } from './components/LoadState.tsx'
 import { StartCta } from './components/StartCta.tsx'
 import { StartDialogProvider } from './components/StartDialog.tsx'
 import { TabBar } from './components/TabBar.tsx'
@@ -28,7 +29,7 @@ function Member({ children }: { children: ReactNode }) {
 
 function App() {
   const { t } = useLang()
-  const { me, loading } = useMe()
+  const { me, loading, failed, refresh } = useMe()
   const { pathname } = useLocation()
   const member = Boolean(me?.family)
   useEffect(() => { scrollTo(0, 0) }, [pathname])
@@ -40,7 +41,8 @@ function App() {
       <Header />
       <KeepBanner />
       <main id="view" className="view enter" tabIndex={-1} key={pathname}>
-        {!loading && (
+        {failed && <LoadState state="failed" retry={() => { refresh().catch(() => {}) }} />}
+        {!loading && !failed && (
           <Routes>
             <Route path="/" element={<Member><Home /></Member>} />
             <Route path="/gallery" element={<Gallery />} />
@@ -51,7 +53,7 @@ function App() {
           </Routes>
         )}
       </main>
-      {!loading && (member ? <TabBar /> : <StartCta />)}
+      {!loading && !failed && (member ? <TabBar /> : <StartCta />)}
     </StartDialogProvider>
   )
 }

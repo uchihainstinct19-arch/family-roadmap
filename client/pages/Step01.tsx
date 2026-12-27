@@ -39,13 +39,14 @@ function FamilySetup({ family }: { family: OwnFamily }) {
     }
   }
   async function kept() {
-    if ((await refresh())?.otherStart) navigate('/other-start')
-    else toast(t('Your roadmap is kept', 'Peta jalan Anda tersimpan'))
+    const me = await refresh().catch(() => null)
+    if (me?.otherStart) navigate('/other-start')
+    else if (me) toast(t('Your roadmap is kept', 'Peta jalan Anda tersimpan'))
   }
   async function signOut() {
     const { error } = await authClient.signOut().catch(() => ({ error: true }))
     if (error) { toast(t('That did not work. Try again.', 'Tidak berhasil. Coba lagi.')); return }
-    await refresh()
+    await refresh().catch(() => {})
     navigate('/gallery')
   }
 

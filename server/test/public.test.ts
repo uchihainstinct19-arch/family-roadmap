@@ -152,7 +152,8 @@ test('paging never skips or repeats', async () => {
 })
 
 test('a damaged cursor is refused', async () => {
-  for (const cursor of ['junk', '%00', Buffer.from('["a","b"]').toString('base64url'), Buffer.from('null').toString('base64url')]) {
+  const dashes = Buffer.from(JSON.stringify(['1', '-'.repeat(36)])).toString('base64url')
+  for (const cursor of ['junk', '%00', dashes, Buffer.from('["a","b"]').toString('base64url'), Buffer.from('null').toString('base64url')]) {
     assert.equal((await client(t).get(`/api/gallery?cursor=${cursor}`)).status, 400, cursor)
   }
 })
@@ -175,4 +176,13 @@ test('responses carry the protective headers', async () => {
   assert.equal(data.headers.get('x-robots-tag'), 'noindex')
   assert.equal(data.headers.get('cache-control'), 'no-store')
   assert.equal((await client(t).get('/gallery')).headers.get('x-robots-tag'), null)
+})
+
+test('a new version of the page reaches people at once', async () => {
+  for (const path of ['/', '/gallery', '/f/abcdefghjk']) {
+    const r = await client(t).get(path)
+    assert.match(r.headers.get('content-type') ?? '', /text\/html/)
+    assert.equal(r.headers.get('cache-control'), 'no-cache', path)
+  }
+  assert.equal((await client(t).get('/assets/index-gone.js')).status, 404)
 })

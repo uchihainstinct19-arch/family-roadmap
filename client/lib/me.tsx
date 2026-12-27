@@ -7,7 +7,7 @@ import { useLang } from './lang.tsx'
 export type AppConfig = { showExamples: boolean; google: boolean; facebook: boolean; email: boolean }
 type MeValue = {
   me: Me | null; config: AppConfig; loading: boolean; failed: boolean
-  /** Reads who is here again. Gives null when nobody is, or when the server was not reached. */
+  /** Reads who is here again. Gives null when nobody is, and throws when the server was not reached. */
   refresh(): Promise<Me | null>
   chooseLanguage(l: Lang): void
 }
@@ -27,12 +27,13 @@ export function MeProvider({ children }: { children: ReactNode }) {
       if (me?.language) setLang(me.language)
       setState({ me, config, loading: false, failed: false })
       return me
-    } catch {
-      setState(s => ({ ...s, loading: false, failed: true }))
-      return null
+    } catch (e) {
+      // Whoever was here may have changed, so forget them rather than show the wrong person.
+      setState(s => ({ ...s, me: null, loading: false, failed: true }))
+      throw e
     }
   }, [])
-  useEffect(() => { refresh() }, [refresh])
+  useEffect(() => { refresh().catch(() => {}) }, [refresh])
 
   const { me } = state
   useEffect(() => {

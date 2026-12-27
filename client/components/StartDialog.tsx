@@ -32,19 +32,27 @@ export function StartDialogProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
 
   async function arrive() {
-    const me = await refresh()
-    if (!me?.family) { setOpen(true); return }
-    setOpen(false)
-    navigate(me.otherStart ? '/other-start' : '/')
+    try {
+      const me = await refresh()
+      if (!me?.family) { setOpen(true); return }
+      setOpen(false)
+      navigate(me.otherStart ? '/other-start' : '/')
+    } catch {
+      // Signed in, but nothing more is known yet. Home offers to try again.
+      setOpen(false)
+      navigate('/')
+    }
   }
 
   // Google and Facebook send people back to an address with ?login=.
-  const login = params.get('login')
+  const login = params.get('login'), reason = params.get('error')
   useEffect(() => {
     if (!login) return
     setParams({}, { replace: true })
     if (login === 'done') arrive()
-    else toast(t('That login did not work. Try again.', 'Login itu tidak berhasil. Coba lagi.'))
+    else toast(reason === 'account_not_linked'
+      ? t('This email already has a login here. Use the emailed code, or the login you used first.', 'Email ini sudah punya login di sini. Pakai kode lewat email, atau login yang pertama Anda pakai.')
+      : t('That login did not work. Try again.', 'Login itu tidak berhasil. Coba lagi.'))
   }, [login])
 
   const value = useMemo(() => ({ open: () => setOpen(true), arrive }), [refresh, navigate])
@@ -67,7 +75,7 @@ function StartDialog({ onClose }: { onClose(): void }) {
   const [role, setRole] = useState<Role>('wife')
   const [signingIn, setSigningIn] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<'name' | 'failed' | null>(null)
+  const [error, setError] = useState<'name' | 'busy' | 'failed' | null>(null)
   useEffect(() => { if (!dialog.current!.open) dialog.current!.showModal() }, [])
   const signedIn = me && !me.anonymous
 
@@ -88,12 +96,12 @@ function StartDialog({ onClose }: { onClose(): void }) {
         if (error) throw error
       }
       await api('/families', 'POST', { name, role })
-      await refresh()
+      await refresh().catch(() => {}) // the family exists; the next page offers to try again
       onClose()
       navigate('/family')
     } catch (e) {
       const nameRefused = e instanceof ApiError && e.field === 'name'
-      setError(nameRefused ? 'name' : 'failed')
+      setError(nameRefused ? 'name' : (e as { status?: number }).status === 429 ? 'busy' : 'failed')
       setBusy(false)
       if (nameRefused) field.current!.focus()
     }
@@ -131,6 +139,7 @@ function StartDialog({ onClose }: { onClose(): void }) {
             </div>
           </fieldset>
           <p>{t('Your family appears in the gallery. You can hide it at any time.', 'Keluarga Anda tampil di galeri. Anda bisa menyembunyikannya kapan saja.')}</p>
+          {error === 'busy' && <p className="warn-line" role="alert">{t('Too many families were started from this connection. Wait ten minutes, then try again.', 'Terlalu banyak keluarga dimulai dari koneksi ini. Tunggu sepuluh menit, lalu coba lagi.')}</p>}
           {error === 'failed' && <p className="warn-line" role="alert">{t('Your family could not be created. Check your connection and try again.', 'Keluarga Anda belum bisa dibuat. Periksa koneksi Anda dan coba lagi.')}</p>}
           <p className="btnrow">
             <button className="btn" disabled={busy}>{t('Create my family', 'Buat keluarga saya')}</button>

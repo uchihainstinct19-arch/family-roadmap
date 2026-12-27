@@ -20,7 +20,7 @@ const shortName = (name: string) => name.split(/\s+/).find(w => w && !/^(the|fam
 
 export function Header() {
   const { t, lang } = useLang()
-  const { me, loading, chooseLanguage } = useMe()
+  const { me, loading, failed, chooseLanguage } = useMe()
   const start = useStartDialog()
   const family = me?.family
   const pages = family ? memberPages(t) : memberPages(t).filter(p => p.to === '/gallery')
@@ -48,7 +48,7 @@ export function Header() {
               const m = family.members[role]
               return <Avatar key={role} role={role} pending={!m} label={m?.name ?? roleLabel(role, t)} />
             })
-            : !loading && (
+            : !loading && !failed && (
               <button className="btn sm" onClick={start.open}>
                 <span className="long">{t('Let’s start yours', 'Ayo mulai milik Anda')}</span>
                 <span className="short">{t('Start yours', 'Mulai')}</span>

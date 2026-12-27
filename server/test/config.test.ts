@@ -28,3 +28,13 @@ test('examples show unless turned off', () => {
   assert.equal(readConfig(ok).showExamples, true)
   assert.equal(readConfig({ ...ok, SHOW_EXAMPLES: 'false' }).showExamples, false)
 })
+
+test('Railway is a public address even when it is written as http', () => {
+  const railway = { ...ok, BETTER_AUTH_URL: 'http://a.example', RAILWAY_ENVIRONMENT_ID: 'x' }
+  assert.throws(() => readConfig({ ...railway, BETTER_AUTH_SECRET: LOCAL_SECRET }), /BETTER_AUTH_SECRET/)
+  assert.throws(() => readConfig({ ...railway, MAIL_LOG_CODES: 'true' }), /MAIL_LOG_CODES/)
+})
+
+test('an address without https:// is explained', () => {
+  for (const url of ['a.example', 'ftp://a.example']) assert.throws(() => readConfig({ ...ok, BETTER_AUTH_URL: url }), /BETTER_AUTH_URL/)
+})
