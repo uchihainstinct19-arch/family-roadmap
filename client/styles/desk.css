@@ -96,6 +96,10 @@ html:has(.desk){background:var(--grain),radial-gradient(120% 90% at 30% 0,#EFE6D
 @media(hover:hover){.sec-tile:hover,.dock-tile:hover{transform:translateY(-2px)}}
 
 .side{position:relative;min-height:0;overflow:hidden auto;border-radius:22px;padding:18px 16px;outline:none;scrollbar-width:thin;scrollbar-color:var(--sand) transparent}
+@media (min-width:1200px){
+  .open-desk .side{position:fixed;z-index:60;top:14px;right:16px;bottom:14px;width:300px}
+  .open-desk:has(.side){padding-right:316px}
+}
 .side>.x{position:sticky;float:right;top:0;z-index:2;margin:0 0 4px 8px}
 .side h2{font:600 25px/1.12 var(--serif);text-wrap:balance}
 .slot .panel{padding:0;background:none;box-shadow:none}.slot .panel+.panel{margin-top:22px;padding-top:18px;border-top:1px solid var(--sand);border-radius:0}

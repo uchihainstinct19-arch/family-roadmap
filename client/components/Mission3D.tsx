@@ -4,8 +4,8 @@ import type { PublicValue, WrittenMission } from '../../shared/types.ts'
 import { FLAGS, flagInfo } from '../../shared/vocabulary.ts'
 import { durationShort } from '../../shared/years.ts'
 import { useLang } from '../lib/lang.tsx'
-import type { Place } from '../lib/scene.ts'
 import { FlagMark } from './marks.tsx'
+import type { Controls, Place, Scene3D } from './Scene3D.tsx'
 
 type Seen = Omit<WrittenMission, 'importance' | 'submitted'>
 type Point = { place: Place; kind: string; label: string; text: string }
@@ -23,8 +23,9 @@ export function View3D(props: { mission: Seen; values: PublicValue[] }) {
 /** A mission as three rings. The picture is only a picture: every point is also a button in the page. */
 function Mission3D({ mission: m, values, onClose }: { mission: Seen; values: PublicValue[]; onClose(): void }) {
   const { t } = useLang()
-  const dialog = useRef<HTMLDialogElement>(null), stage = useRef<HTMLDivElement>(null), labels = useRef<HTMLDivElement>(null)
-  const scene = useRef<{ zoom(by: number): void; turn(x: number, y: number): void } | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null), labels = useRef<HTMLDivElement>(null)
+  const controls = useRef<Controls | null>(null)
+  const [Scene, setScene] = useState<typeof Scene3D | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'no-webgl' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
@@ -43,29 +44,18 @@ function Mission3D({ mission: m, values, onClose }: { mission: Seen; values: Pub
     })),
   ]
   const shown = picked === null ? null : points[picked]
-  // Built again when something in the picture changes, such as a partner's edit arriving.
-  const picture = JSON.stringify([m.flag, FLAGS.map(f => m[f]), points.map(p => [p.place, p.label])])
-
   useEffect(() => { if (!dialog.current!.open) dialog.current!.showModal() }, [])
   useEffect(() => {
-    let gone = false, stop = () => {}
+    let gone = false
     setState('loading')
     // ponytail: some browsers remember a file that failed to load until the page is reloaded, so there "Try again" may need a reload.
-    import('../lib/scene.ts').then(({ buildScene }) => {
+    import('./Scene3D.tsx').then(loaded => {
       if (gone) return
-      try {
-        const built = buildScene(stage.current!, [...labels.current!.children] as HTMLElement[],
-          { weights: { must: m.must, want: m.want, can: m.can }, flag: m.flag, places: points.map(p => p.place) },
-          { still: matchMedia('(prefers-reduced-motion: reduce)').matches })
-        scene.current = built
-        stop = built.stop
-        setState('ready')
-      } catch {
-        setState('no-webgl')
-      }
+      if (!loaded.canDraw()) return setState('no-webgl')
+      setScene(() => loaded.Scene3D)
     }, () => { if (!gone) setState('failed') })
-    return () => { gone = true; scene.current = null; stop() }
-  }, [picture, attempt])
+    return () => { gone = true }
+  }, [attempt])
 
   const close = () => dialog.current!.close()
   const broken = state === 'no-webgl' || state === 'failed'
@@ -77,7 +67,9 @@ function Mission3D({ mission: m, values, onClose }: { mission: Seen; values: Pub
         <button className="ic x" onClick={close} aria-label={t('Close', 'Tutup')}>×</button>
       </header>
       <div className="m3d-grid">
-        <div className="m3d-stage" ref={stage} aria-busy={state === 'loading'}>
+        <div className="m3d-stage" aria-busy={state === 'loading'}>
+          {/* Made again when a name changes, such as by a partner's edit arriving, because the names are measured once. */}
+          {Scene && <Scene key={JSON.stringify(points.map(p => [p.place, p.label]))} weights={m} flag={m.flag} places={points.map(p => p.place)} labels={labels} still={matchMedia('(prefers-reduced-motion: reduce)').matches} controls={controls} onReady={() => setState('ready')} />}
           <div className="m3d-labels" ref={labels} hidden={broken} style={{ visibility: state === 'ready' ? undefined : 'hidden' }}>
             {points.map((p, i) => (
               <button key={i} className={`${p.place === 'mission' ? 'core' : p.place in m ? 'ring' : ''} ${picked === i ? 'on' : ''}`} aria-pressed={picked === i} onClick={() => setPicked(i)}>{p.label}</button>
@@ -93,10 +85,10 @@ function Mission3D({ mission: m, values, onClose }: { mission: Seen; values: Pub
           {!broken && <>
             <p className="m3d-hint cap">{t('Drag to rotate · scroll to zoom', 'Seret untuk memutar · gulir untuk memperbesar')}</p>
             <div className="m3d-zoom">
-              <button className="ic" onClick={() => scene.current?.turn(-0.35, 0)} aria-label={t('Turn left', 'Putar ke kiri')}>‹</button>
-              <button className="ic" onClick={() => scene.current?.turn(0.35, 0)} aria-label={t('Turn right', 'Putar ke kanan')}>›</button>
-              <button className="ic" onClick={() => scene.current?.zoom(1.4)} aria-label={t('Zoom out', 'Perkecil')}>−</button>
-              <button className="ic" onClick={() => scene.current?.zoom(-1.4)} aria-label={t('Zoom in', 'Perbesar')}>+</button>
+              <button className="ic" onClick={() => controls.current?.turn(-0.35, 0)} aria-label={t('Turn left', 'Putar ke kiri')}>‹</button>
+              <button className="ic" onClick={() => controls.current?.turn(0.35, 0)} aria-label={t('Turn right', 'Putar ke kanan')}>›</button>
+              <button className="ic" onClick={() => controls.current?.zoom(1.4)} aria-label={t('Zoom out', 'Perkecil')}>−</button>
+              <button className="ic" onClick={() => controls.current?.zoom(-1.4)} aria-label={t('Zoom in', 'Perbesar')}>+</button>
             </div>
           </>}
         </div>
@@ -110,7 +102,7 @@ function Mission3D({ mission: m, values, onClose }: { mission: Seen; values: Pub
           </ol>
           <div className="m3d-info" role="status">
             {shown ? <><p className="cap">{shown.kind}</p><h3>{shown.label}</h3>{shown.text && <p>{shown.text}</p>}</>
-              : !broken && <p className="quiet">{t('Select a point in the diagram to read it. The blue centre is the mission. Navy points are family values. Grey points are the outcome and milestones.', 'Pilih titik pada diagram untuk membacanya. Pusat biru adalah misi. Titik biru tua adalah nilai keluarga. Titik abu-abu adalah hasil dan milestone.')}</p>}
+              : !broken && <p className="quiet">{t('Select a point in the diagram to read it. The large ball in the middle is the mission. Golden balls are family values. Dark balls are the outcome and milestones.', 'Pilih titik pada diagram untuk membacanya. Bola besar di tengah adalah misi. Bola emas adalah nilai keluarga. Bola gelap adalah hasil dan milestone.')}</p>}
           </div>
         </aside>
       </div>

@@ -26,10 +26,10 @@ test('three is loaded only when the view opens', async ({ page, server }) => {
   page.on('request', r => { if (r.resourceType() === 'script') scripts.push(r.url()) })
   await open(page, server)
   const before = scripts.length
-  expect(scripts.join()).not.toContain('scene')
+  expect(scripts.join()).not.toContain('Scene3D')
   await show(page)
   await drawn(page)
-  expect(scripts.slice(before).join()).toContain('scene')
+  expect(scripts.slice(before).join()).toContain('Scene3D')
   expect(problems).toEqual([])
 })
 
@@ -50,6 +50,29 @@ test('a mission in three layers', async ({ page, server }) => {
   await page.keyboard.press('Escape')
   await expect(view(page)).toHaveCount(0)
   await expect(details(page).getByRole('textbox', { name: 'Mission title' })).toBeVisible()
+})
+
+test('the rings have the colors of their flags', async ({ page, server }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, server)
+  await show(page)
+  await drawn(page)
+  await expect(point(page, 'MUST · 8/10')).toBeVisible()
+  // Each flag's name hangs from a ball on its ring, and the picture is taken without the names. Another ring may pass in front, so a small spot is searched.
+  const places = await Promise.all(['MUST · 8/10', 'WANT · 7/10', 'CAN · 5/10'].map(n => place(page, n)))
+  await view(page).locator('.m3d-labels').evaluate(e => { e.style.opacity = '0' })
+  const picture = (await view(page).locator('.m3d-stage').screenshot({ scale: 'css' })).toString('base64')
+  const apart = await page.evaluate(async ([picture, places]) => {
+    const bytes = Uint8Array.from(atob(picture), c => c.charCodeAt(0)), image = await createImageBitmap(new Blob([bytes]))
+    const c = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    c.drawImage(image, 0, 0)
+    const style = getComputedStyle(document.documentElement)
+    return ['--terracotta', '--lavender', '--sage'].map((name, i) => {
+      const hex = style.getPropertyValue(name).trim(), want = [1, 3, 5].map(n => parseInt(hex.slice(n, n + 2), 16)), spot = c.getImageData(places[i][0] - 10, places[i][1] - 10, 20, 20).data
+      return Math.min(...Array.from({ length: spot.length / 4 }, (_, p) => Math.max(...want.map((v, n) => Math.abs(v - spot[p * 4 + n])))))
+    })
+  }, [picture, places] as const)
+  for (const d of apart) expect(d).toBeLessThan(30)
 })
 
 test('it turns by itself until it is touched', async ({ page, server }) => {
@@ -126,10 +149,10 @@ test('without WebGL it says so', async ({ page, server }) => {
 
 test('when it cannot be loaded, it can be tried again', async ({ page, server }) => {
   await open(page, server)
-  await page.route('**/assets/scene*', r => r.abort())
+  await page.route('**/assets/Scene3D*', r => r.abort())
   await show(page)
   await expect(view(page).getByRole('alert')).toContainText('The 3D view could not load.')
-  await page.unroute('**/assets/scene*')
+  await page.unroute('**/assets/Scene3D*')
   await view(page).getByRole('button', { name: 'Try again' }).click()
   await drawn(page)
 })

@@ -224,6 +224,11 @@ test('a mission opens read-only', async ({ page }) => {
   const opener = branch(page, 'Must have').getByRole('button', { name: /Be debt-free and secure/ })
   await opener.click()
   await expect(panel(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
+  // All of it is on the screen, and on a wide one it covers nothing of the page.
+  await expect(panel(page)).toBeInViewport({ ratio: 0.99 })
+  if (page.viewportSize()!.width >= 1200) {
+    await expect.poll(async () => { const [page_, side] = [(await page.locator('.desk-mid').boundingBox())!, (await panel(page).boundingBox())!]; return page_.x + page_.width <= side.x }).toBe(true)
+  }
   await expect(panel(page).locator('.card-meta')).toContainText('MUST')
   for (const text of ['≈ 3 years', 'Financial Responsibility', 'Emergency fund complete', 'No consumer debt and six months of living costs set aside.']) {
     await expect(panel(page).getByText(text, { exact: true })).toBeVisible()
