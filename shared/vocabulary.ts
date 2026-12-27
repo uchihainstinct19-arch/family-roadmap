@@ -32,9 +32,21 @@ export const roleLabel = (r: Role | 'both', t: T) =>
   r === 'wife' ? t('Wife', 'Istri') : r === 'husband' ? t('Husband', 'Suami') : t('Both', 'Berdua')
 
 export const flagInfo = (f: Flag, t: T) => ({
-  must: { label: t('MUST', 'HARUS'), question: t('What must happen?', 'Apa yang harus terjadi?') },
-  want: { label: t('WANT', 'INGIN'), question: t('What do we want?', 'Apa yang kita inginkan?') },
-  can: { label: t('CAN', 'MAMPU'), question: t('What are we able to do?', 'Apa yang kita mampu lakukan?') },
+  must: {
+    label: t('MUST', 'HARUS'), question: t('What must happen?', 'Apa yang harus terjadi?'), layer: t('Inner layer', 'Lapisan dalam'),
+    hint: t('Non-negotiable priorities, responsibilities and essential commitments.', 'Prioritas yang tidak bisa ditawar, tanggung jawab, dan komitmen penting.'),
+    meaning: t('Essential', 'Wajib'), example: t('Family security', 'Keamanan keluarga'),
+  },
+  want: {
+    label: t('WANT', 'INGIN'), question: t('What do we want?', 'Apa yang kita inginkan?'), layer: t('Middle layer', 'Lapisan tengah'),
+    hint: t('Aspirations, dreams and things we would love to experience.', 'Cita-cita, impian, dan hal yang ingin kita alami bersama.'),
+    meaning: t('Aspiration', 'Keinginan'), example: t('Travel together', 'Bepergian bersama'),
+  },
+  can: {
+    label: t('CAN', 'MAMPU'), question: t('What are we able to do?', 'Apa yang kita mampu lakukan?'), layer: t('Outer layer', 'Lapisan luar'),
+    hint: t('Realistic opportunities given our resources, abilities and circumstances.', 'Peluang yang realistis sesuai sumber daya, kemampuan, dan keadaan kita.'),
+    meaning: t('Ability', 'Kemampuan'), example: t('Build a family business', 'Membangun usaha keluarga'),
+  },
 })[f]
 
 export const columnInfo = (c: Column, t: T) => ({

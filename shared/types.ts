@@ -16,6 +16,9 @@ export type PublicMission = {
   flag: Flag; must: number; want: number; can: number; startYear: number; years: number
   status: Status; column: Column; valueIds: string[]; outcome: string; milestones: PublicMilestone[]
 }
+/** A mission as its author writes it. */
+export type WrittenMission = Pick<PublicMission, 'id' | 'title' | 'description' | 'category' | 'flag' | 'must' | 'want' | 'can'
+  | 'startYear' | 'years' | 'valueIds' | 'outcome' | 'milestones'> & { importance: number; submitted: boolean }
 /** Everything anyone may see of a listed family. Adding a field here makes it public. */
 export type PublicFamily = {
   id: string; example: boolean; name: FamilyName; members: Record<Role, { name: string } | null>
