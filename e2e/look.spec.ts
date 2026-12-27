@@ -221,3 +221,44 @@ for (const lang of ['en', 'id'] as const) {
     }
   })
 }
+
+/** Everything to press that is smaller than a finger needs. Words inside a sentence may be, and so may the names in the 3D picture, which lie close together. */
+const small = (page: Page) => page.evaluate(() => {
+  const found: string[] = []
+  for (const e of document.querySelectorAll<HTMLElement>('a, button, select, label.check, input:not([type=checkbox], [type=file])')) {
+    if (e.matches(':disabled, .skip, p a, p button, .m3d-labels *') || e.closest('[inert], [aria-hidden=true]') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    const r = e.getBoundingClientRect(), more = getComputedStyle(e, '::before'), out = more.content !== 'none' && more.position === 'absolute'
+    const grow = (a: string, b: string) => (out ? Math.max(0, -parseFloat(a)) + Math.max(0, -parseFloat(b)) : 0)
+    const [w, h] = [r.width + grow(more.left, more.right), r.height + grow(more.top, more.bottom)]
+    if (w < 39.5 || h < 39.5) found.push(`${Math.round(w)}x${Math.round(h)} ${e.className || e.tagName}: ${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 20)}`)
+  }
+  return [...new Set(found)]
+})
+
+test('everything to press is big enough for a finger', async ({ page, server }, { project }) => {
+  test.skip(project.name === 'desktop', 'touch only')
+  test.setTimeout(60_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const { publicId, userIds } = await seedFamily(server.pool, { published: false })
+  await server.pool.query('update mission set submitted_at = null')
+  const visit = async (path: string) => {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    expect.soft(await small(page), path).toEqual([])
+  }
+  for (const path of ['/gallery', '/f/example-santoso', `/f/${publicId}?view=vision`, '/nowhere']) await visit(path)
+  await signInAs(page, server, userIds.wife)
+  for (const [path, first] of [['/', '.br-hit'], ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard']]) {
+    await visit(path)
+    if (!first) continue
+    await page.locator(first).first().click()
+    await expect(details(page)).toBeVisible()
+    expect.soft(await small(page), `${path}, something selected`).toEqual([])
+  }
+  if (project.name === 'phone') {
+    await page.goto('/')
+    await page.locator('.fam-open').click()
+    expect.soft(await small(page), 'menu').toEqual([])
+  }
+})

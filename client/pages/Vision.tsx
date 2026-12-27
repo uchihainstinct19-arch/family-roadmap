@@ -48,8 +48,6 @@ function VisionForm({ family }: { family: MemberFamily }) {
 
   const [rests, rest] = useToggles('vision', vision.valueIds, valueIds => save({ valueIds }))
   const { family: drawn, draft, own } = useMemo(() => deskFamily(family), [family])
-  /** Kept here, because turning a tablet moves the discussion to another place. */
-  const note = useState('')
   /** What was just clicked, until the server has it. */
   const [mark, setMark] = useState<boolean | null>(null)
   /** The wording on screen when the pointer went down. Leaving the text field can bring in the partner's newer one before the click counts. */
@@ -122,7 +120,7 @@ function VisionForm({ family }: { family: MemberFamily }) {
             ? <p className="ok-line"><i />{partner.name} {t('agrees with this wording.', 'setuju dengan rumusan ini.')}</p>
             : <p className="quiet">{partner.name} {t('has not agreed to this wording yet.', 'belum menyetujui rumusan ini.')}</p>}
         <h2 className="sec">{t('Discussion', 'Diskusi')}</h2>
-        <Thread notes={vision.discussion} draft={note} add={text => change('/family/vision/notes', 'POST', { text })} />
+        <Thread notes={vision.discussion} add={text => change('/family/vision/notes', 'POST', { text })} />
       </div>
     </Aside>
     <footer className="page-foot">

@@ -80,7 +80,7 @@ html:has(.desk){background:var(--grain),radial-gradient(120% 90% at 30% 0,#EFE6D
 .rail-in{display:flex;flex-direction:column;gap:10px;min-height:100%;padding:14px 12px}
 .fam{display:flex;align-items:center;gap:9px}
 .fam-duo{display:flex;flex:none}.fam-duo .av+.av{margin-left:-10px}
-.fam-name{display:grid;flex:1;min-width:0}.fam-name b,.fam-open b{font:600 20px/1.05 var(--serif);overflow-wrap:anywhere}.fam-name small{font-size:11px;color:var(--ink-2);overflow-wrap:anywhere}
+.fam-name{display:grid;flex:1;min-width:0}.fam-name b,.fam-open b{font:600 20px/1.05 var(--serif);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.fam-name small{font-size:11px;color:var(--ink-2);overflow-wrap:anywhere}
 .tiles-nav{display:grid;gap:9px}
 .sec-tile{display:block;padding:6px 6px 8px;border-radius:15px;background:var(--ivory);box-shadow:var(--raise);color:var(--ink);text-decoration:none;transition:transform .12s,box-shadow .12s}
 .sec-tile b{display:block;padding:6px 5px 0;font-size:13px;font-weight:700;line-height:1.3}.sec-tile small{display:block;padding:0 5px;font-size:11.5px;line-height:1.35;color:var(--ink-2)}
@@ -102,6 +102,7 @@ html:has(.desk){background:var(--grain),radial-gradient(120% 90% at 30% 0,#EFE6D
 }
 .side>.x{position:sticky;float:right;top:0;z-index:2;margin:0 0 4px 8px}
 .side h2{font:600 25px/1.12 var(--serif);text-wrap:balance}
+.aside{display:contents}
 .slot .panel{padding:0;background:none;box-shadow:none}.slot .panel+.panel{margin-top:22px;padding-top:18px;border-top:1px solid var(--sand);border-radius:0}
 .slot h2.sec{font:600 22px/1.15 var(--serif)}
 .idle section{margin-top:18px}.idle section+section{padding-top:16px;border-top:1px solid var(--hair)}

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useDesk } from '../../lib/desk.tsx'
 import { useLang } from '../../lib/lang.tsx'
@@ -30,14 +30,27 @@ export function Panel({ label, open, wide, children }: { label: string; open: bo
   </>
 }
 
-/** What a page keeps in the right panel while nothing is selected. Where there is no such place, it stays on the page. */
+/**
+ * What a page keeps in the right panel while nothing is selected. Where there is no such place, it stays on the page.
+ * It lives in a box of its own that is carried from one to the other, so turning a tablet keeps what is being typed.
+ */
 export function Aside({ children }: { children: ReactNode }) {
   const { slot, setFilled } = useDesk()
   const beside = useScreen() === 'desktop'
+  const here = useRef<HTMLDivElement>(null)
+  const [box] = useState(() => Object.assign(document.createElement('div'), { className: 'aside' }))
+  // Asked before the page changes, because what is moved loses the focus.
+  const active = document.activeElement, held = box.contains(active) ? active as HTMLElement : null
+  useLayoutEffect(() => {
+    const place = beside ? slot : here.current
+    if (!place) return
+    place.append(box)
+    held?.focus({ preventScroll: true })
+  }, [beside, slot])
+  useLayoutEffect(() => () => box.remove(), [])
   useLayoutEffect(() => {
     setFilled(beside)
     return () => setFilled(false)
   }, [beside])
-  if (!beside) return children
-  return slot && createPortal(children, slot)
+  return <><div ref={here} className="aside" />{createPortal(children, box)}</>
 }

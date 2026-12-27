@@ -70,7 +70,6 @@ h1{font-family:var(--serif);font-weight:600;line-height:1.05;font-size:clamp(30p
 .ic{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:11px;cursor:pointer;font-size:15px;line-height:1}
 .ic:disabled{opacity:.4;cursor:default}
 .btnrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-top:14px}
-@media(pointer:coarse){.btn.sm,.key.sm,.ic{min-height:40px}.ic{width:40px}}
 
 /* ---------- fields: pressed into the desk ---------- */
 .field{display:grid;gap:6px;margin-bottom:16px;min-width:0}.field.gap-top{margin-top:18px}

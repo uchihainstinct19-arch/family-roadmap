@@ -288,3 +288,29 @@ test('“+ Milestone” only for one’s own draft', async ({ page, server }, in
   await call(page, server, 'POST', '/missions/submit')
   await expect(key).toHaveCount(0)
 })
+
+test('a login half done survives turning the tablet', async ({ page, server }, info) => {
+  test.skip(size(info) !== 'tablet', 'tablet only')
+  await call(page, server, 'POST', '/auth/sign-in/anonymous', {})
+  await page.goto('/')
+  const email = page.getByLabel('Email')
+  await email.fill('ana@example.com')
+  for (const width of [1366, 1024]) {
+    await page.setViewportSize({ width, height: 1024 })
+    await expect(panel(page)).toHaveCount(width === 1366 ? 1 : 0)
+    await expect(email).toHaveValue('ana@example.com')
+    await expect(email).toBeFocused()
+  }
+})
+
+test('the desk carries both names, or the short family name', async ({ page, browser, server }, info) => {
+  await startFamily(page, server)
+  const ben = await otherBrowser(browser, server)
+  await joinFamily(ben.page, page, server)
+  await page.goto('/')
+  const head = size(info) === 'phone' ? page.locator('.fam-open b') : page.locator('.fam-name b')
+  await expect(head).toHaveText('Ana & Ben')
+  await call(page, server, 'PATCH', '/family', { name: 'The Santoso Family' })
+  await expect(head).toHaveText('Santoso')
+  await ben.context.close()
+})

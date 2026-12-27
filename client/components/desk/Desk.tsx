@@ -50,7 +50,8 @@ export function Desk({ children }: { children: ReactNode }) {
           <div className="slot" ref={setSlot} hidden={open} />
           <div ref={setDetail} hidden={!open || news} />
           {me && open && !news && !visiting && <OwnDetails />}
-          {me && (open ? news : !filled) && (family ? <IdlePanel family={family} asked={news} /> : <div className="slot"><FlagTable /></div>)}
+          {me && (open ? news : !filled) && (visiting ? <p className="quiet">{t('Select a mission or a year to read about it here.', 'Pilih misi atau tahun untuk membacanya di sini.')}</p>
+            : family ? <IdlePanel family={family} asked={news} /> : <div className="slot"><FlagTable /></div>)}
         </Panel>
       )}
       {me && <div className="desk-dock" inert={under}><Dock family={family} /></div>}

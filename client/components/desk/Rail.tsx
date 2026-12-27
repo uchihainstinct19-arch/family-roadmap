@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { familyName, horizonYear, otherRole } from '../../../shared/names.ts'
-import type { MemberFamily } from '../../../shared/types.ts'
+import type { FamilyName, MemberFamily } from '../../../shared/types.ts'
 import { roleLabel } from '../../../shared/vocabulary.ts'
 import { useDesk } from '../../lib/desk.tsx'
 import { useLang } from '../../lib/lang.tsx'
@@ -61,7 +61,7 @@ function FamilyTiles({ family }: { family: MemberFamily }) {
   return <>
     <div className="fam">
       <span className="fam-duo">{(['wife', 'husband'] as const).map(r => <Avatar key={r} role={r} pending={!family.members[r]} label={family.members[r]?.name ?? roleLabel(r, t)} />)}</span>
-      <span className="fam-name"><b>{shortName(familyName(family.name, t))}</b><small>{[wife, husband].flatMap(m => m?.name ?? []).join(' & ')}</small></span>
+      <span className="fam-name"><b>{shortName(family.name)}</b>{!family.name.auto && <small>{[wife, husband].flatMap(m => m?.name ?? []).join(' & ')}</small>}</span>
       <span className="fam-bell"><Bell /></span>
     </div>
     <nav className="tiles-nav" aria-label={t('Our family', 'Keluarga kami')}>
@@ -77,8 +77,8 @@ function FamilyTiles({ family }: { family: MemberFamily }) {
   </>
 }
 
-/** The first telling word of the family name: "Santoso" from "The Santoso Family". */
-const shortName = (name: string) => name.split(/\s+/).find(w => w && !/^(the|family|keluarga|fam)$/i.test(w))?.slice(0, 14) ?? name.slice(0, 14)
+/** Both names, or the first telling word of a name they chose: "Santoso" from "The Santoso Family". */
+const shortName = (name: FamilyName) => (name.auto ? name.names.join(' & ') : name.text.split(/\s+/).find(w => w && !/^(the|family|keluarga|fam)$/i.test(w))?.slice(0, 14) ?? name.text.slice(0, 14))
 
 /** On a phone a slim bar takes the place of the left panel, which waits behind the family's name. */
 export function PhoneBar() {
@@ -93,7 +93,7 @@ export function PhoneBar() {
     <header className="phone-bar slab">
       <button className="fam-open" aria-label={t(`Menu of ${name}`, `Menu ${name}`)} onClick={() => sheet.current!.showModal()}>
         {family ? <span className="fam-duo">{(['wife', 'husband'] as const).map(r => <Avatar key={r} role={r} pending={!family.members[r]} label="" />)}</span> : <span className="logo" />}
-        <b>{family ? shortName(name) : name}</b><Icon name="down" size={16} />
+        <b>{family ? shortName(family.name) : name}</b><Icon name="down" size={16} />
       </button>
       {family && <Bell />}
       <dialog ref={sheet} className="menu-sheet" aria-label={name} onClick={e => { if (e.target === e.currentTarget || (e.target as Element).closest('a, .btn, .new-m')) close() }}>
