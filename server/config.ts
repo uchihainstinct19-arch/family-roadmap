@@ -14,6 +14,8 @@ export type Config = {
   rateLimit: boolean
   showExamples: boolean
   onRailway: boolean
+  /** Where browsers get the built files from, when not from this server. */
+  cdnUrl?: string
 }
 
 const keys = (clientId?: string, clientSecret?: string): Keys | undefined =>
@@ -32,6 +34,8 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     if (mailLogCodes) throw new Error('MAIL_LOG_CODES prints login codes to the log. Turn it off on a public address.')
     if (env.RATE_LIMIT === 'false') throw new Error('RATE_LIMIT can be turned off only on a local address.')
   }
+  const cdnUrl = env.CDN_URL?.replace(/\/$/, '') || undefined
+  if (cdnUrl && (!URL.canParse(cdnUrl) || new URL(cdnUrl).origin !== cdnUrl || !/^(https:|http:\/\/localhost(:|$))/.test(cdnUrl))) throw new Error('CDN_URL must be an https address without a path, like https://cdn.example.com')
   return {
     databaseUrl: env.DATABASE_URL!,
     authSecret: env.BETTER_AUTH_SECRET!,
@@ -44,5 +48,6 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     rateLimit: env.RATE_LIMIT !== 'false',
     showExamples: env.SHOW_EXAMPLES !== 'false',
     onRailway,
+    cdnUrl,
   }
 }

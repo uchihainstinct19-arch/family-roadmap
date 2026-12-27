@@ -70,3 +70,12 @@ Railway does not read `docker-compose.yml`. It builds the `Dockerfile`, and its 
 Keep the service at **one replica**, as `railway.json` sets it: changes reach the other partner's open page through the memory of that one server.
 
 `SHOW_EXAMPLES=false` removes the five invented families from the gallery.
+
+### Load the files from a CDN
+
+Optional. Scripts, styles and fonts come from the app itself until it is told about a CDN:
+
+1. Create a pull zone, for example at Bunny, CloudFront or Cloudflare, with the app's address as its origin. Let it serve `/assets/*` only, keep the `Cache-Control` and `Access-Control-Allow-Origin` headers of the origin, and compress text files.
+2. Set `CDN_URL` to its address, like `https://cdn.example.com`, without a path, and redeploy.
+
+The file names change with their contents, so nothing ever has to be purged. The page itself, the small `theme.js` and everything under `/api` always come from the app: they must be fresh, and family data does not belong in a shared cache. Remove `CDN_URL` to go back.

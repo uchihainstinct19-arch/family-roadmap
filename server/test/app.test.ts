@@ -31,3 +31,33 @@ test('unknown API addresses answer in JSON', async () => {
   assert.equal(r.status, 404)
   assert.deepEqual(await r.json(), { error: 'not_found' })
 })
+
+test('the built files come from the CDN once there is one', async () => {
+  const from = async (env: NodeJS.ProcessEnv, path: string) => {
+    const config = readConfig({ DATABASE_URL: 'postgres://x:x@127.0.0.1:1/x', BETTER_AUTH_SECRET: 's'.repeat(32), BETTER_AUTH_URL: 'http://localhost:3300', ...env })
+    const pool = createPool(config.databaseUrl), hub = createHub()
+    const r = await createApp({ config, pool, auth: createAuth(config, pool, async () => {}, hub), hub }).request(path)
+    await pool.end()
+    return { status: r.status, headers: r.headers, body: await r.text() }
+  }
+  const cdn = { CDN_URL: 'https://cdn.example' }, rule = (h: Headers, name: string) => h.get('content-security-policy')!.split('; ').find(r => r.startsWith(name))
+  for (const path of ['/', '/index.html', '/gallery', '/f/abcdefghjk']) {
+    const { headers, body } = await from(cdn, path)
+    assert.match(headers.get('content-type')!, /text\/html/, path)
+    assert.equal(headers.get('cache-control'), 'no-cache', path)
+    assert.match(body, /src="https:\/\/cdn\.example\/assets\/index-/, path)
+    assert.match(body, /href="https:\/\/cdn\.example\/assets\/index-/, path)
+    assert.doesNotMatch(body, /"\/assets\//, path)
+    for (const name of ['script-src', 'style-src', 'font-src']) assert.equal(rule(headers, name), `${name} 'self' https://cdn.example`)
+    assert.equal(rule(headers, 'default-src'), "default-src 'self'")
+  }
+  const plain = await from({}, '/'), file = plain.body.match(/\/assets\/index-[^"]+\.js/)![0]
+  assert.doesNotMatch(plain.body + plain.headers.get('content-security-policy'), /cdn\.example/)
+  const js = await from(cdn, file)
+  assert.equal(js.headers.get('access-control-allow-origin'), '*')
+  assert.match(js.headers.get('cache-control')!, /immutable/)
+  // A CDN that asks during an update must not keep the answer that a file is missing.
+  const gone = await from(cdn, '/assets/index-gone.js')
+  assert.deepEqual([gone.status, gone.headers.get('cache-control')], [404, 'no-store'])
+  assert.equal((await from(cdn, '/health')).headers.get('access-control-allow-origin'), null)
+})

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { HttpBindings } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
@@ -29,9 +30,12 @@ export function createApp({ config, pool, auth, hub }: Deps) {
   const app = new Hono<Env>()
   const origin = new URL(config.baseUrl).origin
 
+  const { cdnUrl } = config, files = cdnUrl ? ["'self'", cdnUrl] : undefined
+
   app.use(secureHeaders({
     contentSecurityPolicy: {
       defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], objectSrc: ["'none'"], baseUri: ["'none'"], frameAncestors: ["'none'"],
+      ...(files && { scriptSrc: files, styleSrc: files, fontSrc: files }),
     },
   }))
   // Real names are on these pages. Visitors may open them; search engines should not list them.
@@ -215,13 +219,24 @@ export function createApp({ config, pool, auth, hub }: Deps) {
 
   app.use('/assets/*', serveStatic({
     root: './client/dist',
-    onFound: (_path, c) => { c.header('Cache-Control', 'public, max-age=31536000, immutable') },
+    onFound: (_path, c) => {
+      c.header('Cache-Control', 'public, max-age=31536000, immutable')
+      // Scripts and fonts from another address are only used with this. They are the same for everyone.
+      if (cdnUrl) c.header('Access-Control-Allow-Origin', '*')
+    },
   }))
   // A page kept from before an update asks for files that are gone. It must not get the page itself as a script.
-  app.all('/assets/*', c => c.notFound())
+  app.all('/assets/*', c => { c.header('Cache-Control', 'no-store'); return c.notFound() })
   const page = createMiddleware(async (c, next) => { await next(); c.header('Cache-Control', 'no-cache') })
-  app.use('*', page, serveStatic({ root: './client/dist' }))
-  app.get('*', serveStatic({ path: './client/dist/index.html' }))
+  if (cdnUrl) {
+    const html = readFileSync('./client/dist/index.html', 'utf8').replaceAll('="/assets/', `="${cdnUrl}/assets/`)
+    app.on('GET', ['/', '/index.html'], page, c => c.html(html))
+    app.use('*', page, serveStatic({ root: './client/dist' }))
+    app.get('*', c => c.html(html))
+  } else {
+    app.use('*', page, serveStatic({ root: './client/dist' }))
+    app.get('*', serveStatic({ path: './client/dist/index.html' }))
+  }
 
   app.onError((e, c) => {
     console.error(e)

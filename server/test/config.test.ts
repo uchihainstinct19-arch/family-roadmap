@@ -38,3 +38,11 @@ test('Railway is a public address even when it is written as http', () => {
 test('an address without https:// is explained', () => {
   for (const url of ['a.example', 'ftp://a.example']) assert.throws(() => readConfig({ ...ok, BETTER_AUTH_URL: url }), /BETTER_AUTH_URL/)
 })
+
+test('a CDN is an address of its own, without a path', () => {
+  assert.equal(readConfig(ok).cdnUrl, undefined)
+  assert.equal(readConfig({ ...ok, CDN_URL: '' }).cdnUrl, undefined)
+  assert.equal(readConfig({ ...ok, CDN_URL: 'https://cdn.example/' }).cdnUrl, 'https://cdn.example')
+  assert.equal(readConfig({ ...ok, CDN_URL: 'http://localhost:3399' }).cdnUrl, 'http://localhost:3399')
+  for (const url of ['cdn.example', 'http://cdn.example', 'https://cdn.example/files', "https://cdn.example; script-src *"]) assert.throws(() => readConfig({ ...ok, CDN_URL: url }), /CDN_URL/, url)
+})
