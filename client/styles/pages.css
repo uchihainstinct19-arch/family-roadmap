@@ -5,13 +5,14 @@
 .page-head{margin-bottom:32px}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px clamp(18px,3vw,36px);align-items:start}
 .cols.wide-left{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.cols.wide-left:has(>:only-child){grid-template-columns:minmax(0,1fr)}
 .panel{padding:20px clamp(16px,2.4vw,24px) 22px}
 .block{margin-top:40px}
 .block-head{border-top:1px solid var(--sand);padding-top:22px;margin-bottom:18px}
 .block-head h2{font-size:clamp(26px,3.4vw,40px)}
 .page-foot{display:flex;align-items:center;flex-wrap:wrap;gap:14px 22px;margin-top:36px;padding-top:20px;border-top:1px solid var(--sand)}
 .page-foot.center{justify-content:center;border-top:0;margin-top:8px}
-@media (max-width:760px){
+@container canvas (max-width:760px){
   .cols,.cols.wide-left{grid-template-columns:minmax(0,1fr)}
   .page{padding-top:24px;padding-bottom:48px}
   .page-foot .btn{flex:1 1 100%}
@@ -55,7 +56,7 @@ button.vchip:hover{transform:translateY(-1px)}
 .vsel-move{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .vsel-move .cap{margin-right:4px}
 .vsel-move .link{margin-left:auto;font-size:13px}
-@media (max-width:720px){
+@container canvas (max-width:720px){
   .mx-bubble{display:none}
   .mx-grid{gap:8px}
   .mx-q header{grid-template-columns:minmax(0,1fr)}
@@ -118,7 +119,7 @@ button.vchip:hover{transform:translateY(-1px)}
 .align-total{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:10px}
 .align-total strong{font-weight:700;font-size:14.5px}
 .align-rows li{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:12px;font-size:13px;color:var(--ink-2);padding:3px 0}
-@media (max-width:520px){
+@container canvas (max-width:520px){
   .cls-row{grid-template-columns:minmax(0,1fr) 110px}
 }
 .m3d-grid{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:24px}
@@ -137,7 +138,7 @@ button.vchip:hover{transform:translateY(-1px)}
 .layers b{font:700 12px var(--sans)}
 .m3d-info{margin-top:18px;font-size:14px}
 .m3d-info h3{font:600 22px/1.2 var(--serif);margin:4px 0 6px}
-@media (max-width:760px){
+@container canvas (max-width:760px){
   .m3d-grid{grid-template-columns:minmax(0,1fr)}
   .m3d-stage{height:46vh}
 }

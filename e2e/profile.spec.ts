@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { addMission, call, expect, family, noSidewaysScroll, otherBrowser, startFamily, test, watch, type Server } from './fixtures.ts'
+import { addMission, call, expect, family, noSidewaysScroll, openMenu, otherBrowser, startFamily, test, watch, type Server } from './fixtures.ts'
 
 const main = (page: Page) => page.locator('main')
 const drawer = (page: Page) => page.getByRole('dialog')
@@ -97,7 +97,7 @@ test('attach a login and open the missions in another browser', async ({ page, b
   await alone(page, server, ['See the sea'])
   await page.getByRole('region', { name: 'Keep your missions' }).getByRole('link').click()
   await signIn(page, server, 'ana.alone@example.com')
-  await expect(main(page)).toContainText('You are signed in as ana.alone@example.com')
+  await expect(page.getByText('You are signed in as ana.alone@example.com')).toBeVisible()
   await expect(page.getByText('Only this browser can open your missions.', { exact: false })).toHaveCount(0)
   const again = await otherBrowser(browser, server)
   await again.page.goto('/gallery')
@@ -162,7 +162,7 @@ test('my missions fit in Indonesian', async ({ page, server }) => {
   await alone(page, server, ['x'.repeat(80)], ['y'.repeat(40)])
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Misi saya')
   await noSidewaysScroll(page)
-  await page.getByRole('banner').getByRole('button', { name: /mulai/i }).click()
+  await (await openMenu(page)).getByRole('button', { name: /mulai/i }).click()
   await expect(drawer(page)).toContainText('Misi dan nilai Anda ikut serta.')
   await noSidewaysScroll(page)
 })

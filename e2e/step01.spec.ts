@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { call, expect, family, joinFamily, noSidewaysScroll, otherBrowser, startFamily, test, watch } from './fixtures.ts'
+import { call, expect, family, joinFamily, noSidewaysScroll, otherBrowser, startFamily, test, watch, openMenu } from './fixtures.ts'
 
 const link = (page: Page) => page.getByLabel('Share link')
 const familyName = (page: Page) => page.getByLabel('Family name')
@@ -22,9 +22,10 @@ test('the family name follows the names until it is edited', async ({ page, serv
   await page.goto('/family')
   await page.getByRole('textbox', { name: 'Husband' }).fill('Ben')
   await expect(familyName(page)).toHaveValue('The Ana & Ben Family')
-  await page.getByRole('button', { name: 'Bahasa Indonesia' }).click()
+  await (await openMenu(page)).getByRole('button', { name: 'Bahasa Indonesia' }).click()
   await expect(page.getByLabel('Nama keluarga')).toHaveValue('Keluarga Ana & Ben')
   await page.getByRole('button', { name: 'English' }).click()
+  await page.keyboard.press('Escape')
   await familyName(page).fill('Team Ana')
   await expect(page.getByText('Clear the field to fill it in from your names again.')).toBeVisible()
   await page.getByRole('textbox', { name: 'Wife' }).fill('Anna')

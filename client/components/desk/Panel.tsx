@@ -1,0 +1,40 @@
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useDesk } from '../../lib/desk.tsx'
+import { useLang } from '../../lib/lang.tsx'
+import { useScreen } from '../../lib/screen.ts'
+
+/**
+ * The right panel. On a wide screen it is part of the page. On others it lies over the page and holds the focus.
+ * It is one element for both, so turning a tablet keeps what is being typed.
+ */
+export function Panel({ label, open, wide, children }: { label: string; open: boolean; wide?: boolean; children: ReactNode }) {
+  const { t } = useLang()
+  const { clear } = useDesk()
+  const over = useScreen() !== 'desktop'
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open || !over) return
+    if (!box.current!.contains(document.activeElement)) box.current!.focus()
+  }, [open, over])
+  if (over && !open) return null
+  return <>
+    {over && <div className="scrim" onClick={clear} />}
+    <div ref={box} data-panel="" className={`side slab ${wide ? 'wide' : ''}`} tabIndex={-1} aria-label={label} role={over ? 'dialog' : 'complementary'} aria-modal={over || undefined}>
+      {open && <button className="ic x" onClick={clear} aria-label={t('Close', 'Tutup')}>×</button>}
+      {children}
+    </div>
+  </>
+}
+
+/** What a page keeps in the right panel while nothing is selected. Where there is no such place, it stays on the page. */
+export function Aside({ children }: { children: ReactNode }) {
+  const { slot, setFilled } = useDesk()
+  const beside = useScreen() === 'desktop'
+  useLayoutEffect(() => {
+    setFilled(beside)
+    return () => setFilled(false)
+  }, [beside])
+  if (!beside) return children
+  return slot && createPortal(children, slot)
+}

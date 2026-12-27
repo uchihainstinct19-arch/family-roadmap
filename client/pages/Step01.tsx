@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { familyName } from '../../shared/names.ts'
+import { familyName, orderValues, valueName } from '../../shared/names.ts'
 import { InviteBlock } from '../components/InviteBlock.tsx'
 import { KeepPanel } from '../components/KeepPanel.tsx'
 import { PageHead } from '../components/PageHead.tsx'
@@ -8,7 +8,6 @@ import { PeopleFields } from '../components/PeopleFields.tsx'
 import { SavedField } from '../components/SavedField.tsx'
 import { StepStrip } from '../components/StepStrip.tsx'
 import { useToast } from '../components/Toast.tsx'
-import { ValuesEditor } from '../components/ValuesEditor.tsx'
 import { useLang } from '../lib/lang.tsx'
 import { useFamily, useMe } from '../lib/me.tsx'
 
@@ -63,12 +62,25 @@ export function Step01() {
         </div>
         <KeepPanel />
       </div>
-      <ValuesEditor />
-      <footer className="page-foot">
-        {family.values.length
-          ? <><Link className="btn" to="/vision">{t('Continue', 'Lanjut')}</Link><Link className="link" to="/missions">{t('Skip the vision and write missions', 'Lewati visi dan tulis misi')}</Link></>
-          : <><button className="btn" disabled>{t('Continue', 'Lanjut')}</button><span className="why">{t('Add a name and at least one value to continue.', 'Isi nama dan minimal satu nilai untuk melanjutkan.')}</span></>}
-      </footer>
+      <div className="panel own-values-link">
+        <h2 className="sec">{t('Family values', 'Nilai keluarga')}</h2>
+        {family.values.length > 0 && <p className="tagrow">{orderValues(family.values).map(v => <span key={v.id} className="tag">{valueName(v, t)}</span>)}</p>}
+        <Link className="btn ghost sm" to="/values">{family.values.length ? t('Arrange your values', 'Atur nilai Anda') : t('Choose your values', 'Pilih nilai Anda')}</Link>
+      </div>
+      <SetupFoot />
     </section>
   </>
+}
+
+/** The way on from step 01, which has two pages. */
+export function SetupFoot() {
+  const { t } = useLang()
+  const family = useFamily()
+  return (
+    <footer className="page-foot">
+      {family.values.length
+        ? <><Link className="btn" to="/vision">{t('Continue', 'Lanjut')}</Link><Link className="link" to="/missions">{t('Skip the vision and write missions', 'Lewati visi dan tulis misi')}</Link></>
+        : <><button className="btn" disabled>{t('Continue', 'Lanjut')}</button><span className="why">{t('Add a name and at least one value to continue.', 'Isi nama dan minimal satu nilai untuk melanjutkan.')}</span></>}
+    </footer>
+  )
 }

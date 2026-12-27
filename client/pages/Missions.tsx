@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Fragment, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import type { AlignmentFacts } from '../../shared/alignment.ts'
 import { horizonYear, otherRole } from '../../shared/names.ts'
 import { isSubmitted } from '../../shared/steps.ts'
 import { roleLabel } from '../../shared/vocabulary.ts'
+import { Aside } from '../components/desk/Panel.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { MissionEditor } from '../components/MissionEditor.tsx'
 import { EmptyList, FlagTable, MissionList, useWriting } from '../components/MissionList.tsx'
@@ -26,6 +27,7 @@ export function Missions() {
   const { open, setOpen, busy, setBusy, write, remove, failed } = useWriting()
   const facts: AlignmentFacts = { values: family.values, vision: family.vision, horizonYear: horizonYear(family) }
   const closed = !family.values.length
+  const theirsFirst = useSearchParams()[0].get('of') === otherRole(family.role)
   const me = family.members[family.role]!.name, role = otherRole(family.role)
   const partner = family.members[role]?.name ?? (family.partnerName || roleLabel(role, t))
 
@@ -75,27 +77,31 @@ export function Missions() {
       )}
       <div className="cols wide-left">
         <div className="col">
-          <div className="sec-row">
-            <h2 className="sec">{submitted ? t('Submitted', 'Terkirim') : t('Drafts', 'Draf')} · {mine.length}</h2>
-            {!closed && !submitted && <button className="btn ghost sm" disabled={busy} onClick={write}>{t('New mission', 'Misi baru')}</button>}
-          </div>
-          {mine.length > 0 && <MissionList missions={mine} facts={facts} onOpen={setOpen} />}
-          {closed ? (
-            <div className="empty">
-              <p>{t('Add your first family value, and this step opens.', 'Tambahkan nilai keluarga pertama Anda, lalu langkah ini terbuka.')}</p>
-              <Link className="btn sm" to="/family">{t('Back to family setup', 'Kembali ke keluarga')}</Link>
-            </div>
-          ) : !mine.length && <EmptyList busy={busy} write={write} />}
-          <OtherStartList closed={closed} submitted={submitted} />
-          <section aria-labelledby="theirs">
-            <div className="sec-row"><h2 className="sec" id="theirs">{t('Missions of', 'Misi')} {partner}</h2></div>
-            {theirs ? <MissionList missions={theirs} facts={facts} onOpen={setOpen} />
-              : family.members[role]
-                ? <p className="private"><Icon name="lock" size={16} />{t(`${partner} is writing privately. You will see these missions once they are submitted.`, `${partner} sedang menulis secara pribadi. Anda akan melihat misinya setelah dikirim.`)}</p>
-                : <p className="quiet">{t('Your partner has not joined yet.', 'Pasangan Anda belum bergabung.')} <Link className="link" to="/family">{t('Invite your partner', 'Undang pasangan Anda')}</Link></p>}
-          </section>
+          {[
+            <Fragment key="own">
+              <div className="sec-row">
+                <h2 className="sec">{submitted ? t('Submitted', 'Terkirim') : t('Drafts', 'Draf')} · {mine.length}</h2>
+                {!closed && !submitted && <button className="btn ghost sm" disabled={busy} onClick={write}>{t('New mission', 'Misi baru')}</button>}
+              </div>
+              {mine.length > 0 && <MissionList missions={mine} facts={facts} onOpen={setOpen} />}
+              {closed ? (
+                <div className="empty">
+                  <p>{t('Add your first family value, and this step opens.', 'Tambahkan nilai keluarga pertama Anda, lalu langkah ini terbuka.')}</p>
+                  <Link className="btn sm" to="/family">{t('Back to family setup', 'Kembali ke keluarga')}</Link>
+                </div>
+              ) : !mine.length && <EmptyList busy={busy} write={write} />}
+              <OtherStartList closed={closed} submitted={submitted} />
+            </Fragment>,
+            <section key="theirs" aria-labelledby="theirs">
+              <div className="sec-row"><h2 className="sec" id="theirs">{t('Missions of', 'Misi')} {partner}</h2></div>
+              {theirs ? <MissionList missions={theirs} facts={facts} onOpen={setOpen} />
+                : family.members[role]
+                  ? <p className="private"><Icon name="lock" size={16} />{t(`${partner} is writing privately. You will see these missions once they are submitted.`, `${partner} sedang menulis secara pribadi. Anda akan melihat misinya setelah dikirim.`)}</p>
+                  : <p className="quiet">{t('Your partner has not joined yet.', 'Pasangan Anda belum bergabung.')} <Link className="link" to="/family">{t('Invite your partner', 'Undang pasangan Anda')}</Link></p>}
+            </section>,
+          ][theirsFirst ? 'toReversed' : 'slice']()}
         </div>
-        <FlagTable />
+        <Aside><FlagTable /></Aside>
       </div>
       {(submitted || !closed) && <footer className="page-foot">
         {submitted ? <>

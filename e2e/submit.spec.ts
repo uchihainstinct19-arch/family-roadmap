@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test'
-import { addMission, call, expect, family, joinFamily, otherBrowser, startFamily, test, watch, type Server } from './fixtures.ts'
+import { addMission, call, expect, family, joinFamily, otherBrowser, startFamily, test, watch, type Server, goTo } from './fixtures.ts'
 
 const main = (page: Page) => page.locator('main')
 const drawer = (page: Page) => page.getByRole('dialog')
@@ -35,7 +35,7 @@ test('the partner sees missions only once they are submitted', async ({ page, br
   await expect(main(page).getByRole('button', { name: 'New mission' })).toHaveCount(0)
   await expect(theirs(ben.page).getByRole('listitem')).toHaveCount(2)
   await expect(theirs(ben.page)).toContainText('Our own home')
-  await ben.page.getByRole('link', { name: 'Gallery' }).filter({ visible: true }).click()
+  await goTo(ben.page, 'Vision')
   await ben.page.getByRole('banner').getByRole('button', { name: /^Notifications/ }).click()
   await ben.page.getByRole('button', { name: /Ana submitted 2 missions\./ }).click()
   await expect(ben.page).toHaveURL(/\/missions$/)

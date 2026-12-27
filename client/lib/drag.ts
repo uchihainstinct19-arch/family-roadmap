@@ -48,8 +48,8 @@ export function useDrag<E extends HTMLElement>(onDrop: (id: string, zone: string
       mark(d, 'zone', inside, 'drop-on')
       mark(d, 'before', over && over !== d.src && inside?.contains(over) ? over : null, 'drop-before')
       // Squares can be off the screen on a phone.
-      if (e.clientY < 70) scrollBy(0, -12)
-      else if (e.clientY > innerHeight - 90) scrollBy(0, 12)
+      const by = e.clientY < 90 ? -12 : e.clientY > innerHeight - 120 ? 12 : 0
+      if (by) for (const s of [window, document.getElementById('view')]) s?.scrollBy(0, by)
     }
     function letGo(): Held | null {
       const d = held

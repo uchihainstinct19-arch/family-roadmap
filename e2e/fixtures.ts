@@ -60,7 +60,21 @@ export function watch(page: Page, url: string) {
 }
 
 export const noSidewaysScroll = (page: Page) =>
-  expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  expect.poll(() => page.evaluate(() => {
+    const view = document.getElementById('view')
+    return Math.max(document.documentElement.scrollWidth - innerWidth, view ? view.scrollWidth - view.clientWidth : 0)
+  })).toBeLessThanOrEqual(0)
+
+/** What is selected, or on a wide screen what lies there when nothing is. */
+export const panel = (page: Page) => page.locator('[data-panel]')
+export const dock = (page: Page) => page.getByRole('navigation', { name: /^(Main|Utama)$/ })
+export const goTo = (page: Page, name: string) => dock(page).getByRole('link', { name, exact: true }).click()
+/** The left panel. A phone keeps it behind the family's name. */
+export async function openMenu(page: Page) {
+  const button = page.getByRole('button', { name: /^(Menu of|Menu) / }), rail = page.locator('[data-rail]')
+  if (await button.isVisible() && !await rail.isVisible()) await button.click()
+  return rail
+}
 
 /** Signs the page's browser in as someone the seed created. */
 export async function signInAs(page: Page, server: Server, userId: string) {

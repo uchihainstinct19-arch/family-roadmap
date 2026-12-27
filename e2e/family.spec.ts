@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { call, expect, family, joinFamily, otherBrowser, startFamily, test } from './fixtures.ts'
+import { call, expect, family, goTo, joinFamily, otherBrowser, startFamily, test } from './fixtures.ts'
 
 const description = (page: Page) => page.getByLabel('Description')
 
@@ -71,7 +71,7 @@ test('text typed just before leaving the page is kept', async ({ page, server })
   await expect.poll(async () => (await family(page, server)).description).toBe('At the last moment')
   await page.goto('/family')
   await description(page).fill('And once more')
-  await page.getByRole('navigation').filter({ visible: true }).getByRole('link', { name: 'Gallery' }).first().click()
+  await goTo(page, 'Vision')
   await expect.poll(async () => (await family(page, server)).description).toBe('And once more')
 })
 
@@ -129,7 +129,7 @@ test('text that could not be saved is not lost by going to another step', async 
 test('a value’s note that could not be saved is not lost by selecting another value', async ({ page, context, server }) => {
   await startFamily(page, server)
   for (const name of ['Faith', 'Love']) await call(page, server, 'POST', '/family/values', { name })
-  await page.goto('/family')
+  await page.goto('/values')
   const chip = (name: string) => page.locator('button.vchip').filter({ hasText: name })
   const why = page.getByRole('textbox', { name: 'Why this matters to us' })
   await chip('Faith').click()

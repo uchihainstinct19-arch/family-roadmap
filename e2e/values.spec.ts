@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { call, expect, family, joinFamily, noSidewaysScroll, otherBrowser, startFamily, test, watch, type Server } from './fixtures.ts'
+import { call, expect, family, joinFamily, noSidewaysScroll, openMenu, otherBrowser, startFamily, test, watch, type Server } from './fixtures.ts'
 
 const square = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) })
 const chip = (page: Page, name: string) => page.locator('button.vchip').filter({ hasText: new RegExp(`^${name}$`) })
@@ -15,7 +15,8 @@ async function middle(l: Locator) {
 }
 /** Picks something up and holds it over a place, with the mouse. */
 async function carry(page: Page, from: Locator, to: Locator) {
-  await to.scrollIntoViewIfNeeded()
+  // Near the edges of the window the page scrolls along while something is carried.
+  await to.evaluate(e => e.scrollIntoView({ block: 'center' }))
   const [x, y] = await middle(from), [tx, ty] = await middle(to)
   await page.mouse.move(x, y)
   await page.mouse.down()
@@ -26,7 +27,7 @@ async function carry(page: Page, from: Locator, to: Locator) {
 test('a suggested value lands in the tray and is dragged into a square', async ({ page, server }) => {
   const problems = watch(page, server.url)
   await startFamily(page, server)
-  await page.goto('/family')
+  await page.goto('/values')
   await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
   await tray(page).getByRole('button', { name: '+ Faith' }).click()
   await expect(tray(page).getByText('Not placed yet · 1')).toBeVisible()
@@ -47,7 +48,7 @@ test('a suggested value lands in the tray and is dragged into a square', async (
 test('a value is dragged into a new order and between squares', async ({ page, server }) => {
   await startFamily(page, server)
   for (const name of ['Faith', 'Love', 'Health']) await add(page, server, name, 'do')
-  await page.goto('/family')
+  await page.goto('/values')
   await carry(page, chip(page, 'Health'), chip(page, 'Faith'))
   await page.mouse.up()
   await expect.poll(() => order(page, server)).toEqual(['Health:do', 'Faith:do', 'Love:do'])
@@ -70,7 +71,7 @@ test('the same works with a finger', async ({ page, server, hasTouch }) => {
   test.skip(!hasTouch, 'needs a touch screen')
   await startFamily(page, server)
   await add(page, server, 'Faith')
-  await page.goto('/family')
+  await page.goto('/values')
   await square(page, 'Build over time').scrollIntoViewIfNeeded()
   const [x, y] = await middle(chip(page, 'Faith')), [tx, ty] = await middle(square(page, 'Build over time'))
   const touch = await page.context().newCDPSession(page)
@@ -85,7 +86,7 @@ test('everything works with the keyboard alone', async ({ page, server }) => {
   await startFamily(page, server)
   for (const name of ['Faith', 'Love']) await add(page, server, name, 'do')
   await add(page, server, 'Health')
-  await page.goto('/family')
+  await page.goto('/values')
   await expect(page.getByText(/^Drag a value into the square/)).toBeVisible()
   await chip(page, 'Health').focus()
   await page.keyboard.press('Enter')
@@ -109,7 +110,7 @@ test('everything works with the keyboard alone', async ({ page, server }) => {
 
 test('my own value can be added once, in either language', async ({ page, server }) => {
   await startFamily(page, server)
-  await page.goto('/family')
+  await page.goto('/values')
   const own = page.getByRole('textbox', { name: 'Add your own value' })
   await own.fill('Music')
   await own.press('Enter')
@@ -121,7 +122,8 @@ test('my own value can be added once, in either language', async ({ page, server
   await own.fill('Iman')
   await own.press('Enter')
   await expect(chip(page, 'Faith')).toBeVisible()
-  await page.getByRole('button', { name: 'Bahasa Indonesia' }).click()
+  await (await openMenu(page)).getByRole('button', { name: 'Bahasa Indonesia' }).click()
+  await page.keyboard.press('Escape')
   await expect(chip(page, 'Iman')).toBeVisible()
   await expect(chip(page, 'Music')).toBeVisible()
   await noSidewaysScroll(page)
@@ -130,7 +132,7 @@ test('my own value can be added once, in either language', async ({ page, server
 test('a value the partner removes while I hold it is gone, without an error', async ({ page, browser, server }) => {
   await startFamily(page, server)
   const [a, b] = [await add(page, server, 'Faith'), await add(page, server, 'Love')]
-  await page.goto('/family')
+  await page.goto('/values')
   const problems: string[] = []
   page.on('pageerror', e => problems.push(String(e)))
   const ben = await otherBrowser(browser, server)
@@ -153,7 +155,7 @@ test('a value the partner removes while I hold it is gone, without an error', as
 test('the note keeps its text when the partner moves the value', async ({ page, browser, server }) => {
   await startFamily(page, server)
   const id = await add(page, server, 'Faith')
-  await page.goto('/family')
+  await page.goto('/values')
   const ben = await otherBrowser(browser, server)
   await joinFamily(ben.page, page, server)
   await chip(page, 'Faith').click()

@@ -9,13 +9,12 @@ import './styles/pages.css'
 import { Fragment, StrictMode, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
-import { Header } from './components/Header.tsx'
-import { KeepBanner } from './components/KeepBanner.tsx'
+import { Desk } from './components/desk/Desk.tsx'
 import { LoadState } from './components/LoadState.tsx'
 import { StartCta } from './components/StartCta.tsx'
 import { StartDialogProvider } from './components/StartDialog.tsx'
-import { TabBar } from './components/TabBar.tsx'
 import { ToastProvider } from './components/Toast.tsx'
+import { DeskProvider } from './lib/desk.tsx'
 import { LangProvider, useLang } from './lib/lang.tsx'
 import { MeProvider, useMe } from './lib/me.tsx'
 import { FamilyPage } from './pages/FamilyPage.tsx'
@@ -27,6 +26,7 @@ import { MyMissions } from './pages/MyMissions.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 import { OtherStart } from './pages/OtherStart.tsx'
 import { Step01 } from './pages/Step01.tsx'
+import { Values } from './pages/Values.tsx'
 import { Vision } from './pages/Vision.tsx'
 
 /** Pages of one's own family. Someone without one has their own missions instead, and a visitor goes to the gallery. */
@@ -45,28 +45,32 @@ function App() {
   useEffect(() => { scrollTo(0, 0) }, [pathname])
   useEffect(() => { document.body.classList.toggle('visitor', visitor) }, [visitor])
 
+  const page = (
+    <main id="view" className="view enter canvas" tabIndex={-1} key={pathname}>
+      {failed && <LoadState state="failed" retry={() => { refresh().catch(() => {}) }} />}
+      {!loading && !failed && (
+        <Routes>
+          <Route path="/" element={<Member alone={<MyMissions />}><Home /></Member>} />
+          <Route path="/gallery" element={<Gallery />} />
+          <Route path="/f/:id" element={<FamilyPage />} />
+          <Route path="/join/:token" element={<Join />} />
+          <Route path="/family" element={<Member><Step01 /></Member>} />
+          <Route path="/vision" element={<Member><Vision /></Member>} />
+          <Route path="/values" element={<Member><Values /></Member>} />
+          <Route path="/missions" element={<Member><Missions /></Member>} />
+          <Route path="/other-start" element={<Member><OtherStart /></Member>} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      )}
+    </main>
+  )
   return (
     <StartDialogProvider>
-      <a className="skip" href="#view">{t('Skip to content', 'Langsung ke isi')}</a>
-      <Header />
-      <KeepBanner />
-      <main id="view" className="view enter" tabIndex={-1} key={pathname}>
-        {failed && <LoadState state="failed" retry={() => { refresh().catch(() => {}) }} />}
-        {!loading && !failed && (
-          <Routes>
-            <Route path="/" element={<Member alone={<MyMissions />}><Home /></Member>} />
-            <Route path="/gallery" element={<Gallery />} />
-            <Route path="/f/:id" element={<FamilyPage />} />
-            <Route path="/join/:token" element={<Join />} />
-            <Route path="/family" element={<Member><Step01 /></Member>} />
-            <Route path="/vision" element={<Member><Vision /></Member>} />
-            <Route path="/missions" element={<Member><Missions /></Member>} />
-            <Route path="/other-start" element={<Member><OtherStart /></Member>} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        )}
-      </main>
-      {!loading && !failed && (!visitor ? <TabBar /> : !pathname.startsWith('/join/') && <StartCta />)}
+      <DeskProvider>
+        <a className="skip" href="#view">{t('Skip to content', 'Langsung ke isi')}</a>
+        <Desk>{page}</Desk>
+        {!loading && !failed && visitor && !pathname.startsWith('/join/') && <StartCta />}
+      </DeskProvider>
     </StartDialogProvider>
   )
 }

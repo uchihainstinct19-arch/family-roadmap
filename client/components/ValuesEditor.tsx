@@ -76,11 +76,7 @@ export function ValuesEditor() {
   const taken = new Set(values.map(valueKey))
   const edit = { selected, onSelect: (id: string) => setSelected(id === selected ? null : id) }
   return (
-    <div className="block" ref={box}>
-      <header className="block-head">
-        <h2>{t('Family values', 'Nilai keluarga')}</h2>
-        <p className="kicker">{t('Importance × urgency', 'Kepentingan × kemendesakan')}</p>
-      </header>
+    <div ref={box}>
       <div className="vtray" data-drop={TRAY}>
         <p className="cap">{t('Not placed yet', 'Belum ditempatkan')} · {loose.length}</p>
         <div className="mx-chips">

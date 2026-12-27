@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { AlignmentFacts } from '../../shared/alignment.ts'
+import { Aside } from '../components/desk/Panel.tsx'
 import { KeepPanel } from '../components/KeepPanel.tsx'
 import { MissionEditor } from '../components/MissionEditor.tsx'
 import { EmptyList, FlagTable, MissionList, useWriting } from '../components/MissionList.tsx'
@@ -39,10 +40,10 @@ export function MyMissions() {
           {missions.length ? <MissionList missions={missions} facts={facts} onOpen={setOpen} /> : <EmptyList busy={busy} write={write} />}
           <OwnValues values={values} />
         </div>
-        <div className="col">
+        <Aside>
           <FlagTable />
           <KeepPanel />
-        </div>
+        </Aside>
       </div>
       <footer className="page-foot">
         <button className="btn" onClick={() => start.open()}>{t('Start our family', 'Mulai keluarga kami')}</button>

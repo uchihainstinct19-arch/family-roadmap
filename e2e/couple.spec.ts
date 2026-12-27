@@ -1,16 +1,16 @@
 import type { Page } from '@playwright/test'
-import { expect, family, noSidewaysScroll, otherBrowser, test, watch } from './fixtures.ts'
+import { expect, family, noSidewaysScroll, otherBrowser, panel, test, watch } from './fixtures.ts'
 
 const words = {
   en: {
-    start: /start yours/i, name: 'Your name', wife: 'Wife', husband: 'Husband', create: 'Create my family', continue: 'Continue', why: 'Why this matters to us', square: 'Live it now', join: 'Join the family',
+    start: /start yours/i, name: 'Your name', wife: 'Wife', husband: 'Husband', create: 'Create my family', values: 'Choose your values', arrange: 'Arrange your values', continue: 'Continue', why: 'Why this matters to us', square: 'Live it now', join: 'Join the family',
     familyName: 'The Ana & Ben Family', statement: 'Vision statement', agree: 'Ana: I agree with this wording', saw: 'Ben has not agreed to this wording yet.', missions: 'Continue to your missions',
     listed: 'Show our roadmap in the family gallery', faith: 'Faith', love: 'Love', health: 'Health', gone: 'There is nothing here',
     first: 'Write your first mission', title: 'Mission title', done: 'Done', submit: 'Submit my missions for alignment', reopen: 'Reopen and revise my missions',
     writing: 'is writing privately', bell: /^Notifications/, told: /Ana submitted 1 mission\./, see3d: 'View in 3D', layers: 'Mission in three layers',
   },
   id: {
-    start: /^(Ayo mulai milik Anda|Mulai)$/i, name: 'Nama Anda', wife: 'Istri', husband: 'Suami', create: 'Buat keluarga saya', continue: 'Lanjut', why: 'Mengapa ini penting bagi kami', square: 'Jalani sekarang', join: 'Bergabung dengan keluarga',
+    start: /^(Ayo mulai milik Anda|Mulai)$/i, name: 'Nama Anda', wife: 'Istri', husband: 'Suami', create: 'Buat keluarga saya', values: 'Pilih nilai Anda', arrange: 'Atur nilai Anda', continue: 'Lanjut', why: 'Mengapa ini penting bagi kami', square: 'Jalani sekarang', join: 'Bergabung dengan keluarga',
     familyName: 'Keluarga Ana & Ben', statement: 'Pernyataan visi', agree: 'Ana: saya setuju dengan rumusan ini', saw: 'Ben belum menyetujui rumusan ini.', missions: 'Lanjut ke misi Anda',
     listed: 'Tampilkan peta jalan kami di galeri keluarga', faith: 'Iman', love: 'Kasih', health: 'Kesehatan', gone: 'Tidak ada apa-apa di sini',
     first: 'Tulis misi pertama Anda', title: 'Judul misi', done: 'Selesai', submit: 'Kirim misi saya untuk diselaraskan', reopen: 'Buka kembali dan perbaiki misi saya',
@@ -32,6 +32,7 @@ for (const lang of ['en', 'id'] as const) {
     await ana.getByRole('dialog').getByLabel(w.name).fill('Ana')
     await ana.getByRole('dialog').getByRole('button', { name: w.create }).click()
     await ana.getByRole('textbox', { name: w.husband }).fill('Ben')
+    await ana.getByRole('link', { name: w.values }).click()
     for (const v of [w.faith, w.love, w.health]) {
       await ana.getByRole('button', { name: `+ ${v}` }).click()
       await expect(chip(ana, v)).toHaveClass(/sel/)
@@ -46,8 +47,9 @@ for (const lang of ['en', 'id'] as const) {
     await expect(ben.page.getByRole('textbox', { name: w.name })).toHaveValue('Ben')
     await ben.page.getByRole('button', { name: w.join }).click()
     await expect(ben.page).toHaveURL(/\/family$/)
-    await expect(ana.locator('.member').filter({ hasText: w.husband })).toContainText('Ben')
+    await expect.poll(async () => (await family(ana, server)).members.husband?.name).toBe('Ben')
 
+    await ben.page.getByRole('link', { name: w.arrange }).click()
     await chip(ben.page, w.health).click()
     await ben.page.getByRole('textbox', { name: w.why }).fill('We want to dance at eighty')
     await expect.poll(async () => Object.values((await family(ana, server)).notes)).toEqual(['We want to dance at eighty'])
@@ -83,7 +85,7 @@ for (const lang of ['en', 'id'] as const) {
     await expect(ana.getByRole('button', { name: w.reopen })).toBeVisible()
     await expect(ben.page.locator('main').getByRole('button', { name: /^Our own home/ })).toBeVisible()
     await ben.page.getByRole('banner').getByRole('button', { name: w.bell }).click()
-    await expect(ben.page.getByRole('button', { name: w.told })).toBeVisible()
+    await expect(panel(ben.page).getByRole('button', { name: w.told })).toBeVisible()
     await ben.page.keyboard.press('Escape')
     expect(await ana.content()).not.toContain('See the sea')
     await ben.page.getByRole('button', { name: w.submit }).click()

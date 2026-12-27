@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test'
 import { seedFamily } from '../server/seed.ts'
-import { expect, joinFamily, noSidewaysScroll, otherBrowser, signInAs, startFamily, test, watch, type Server } from './fixtures.ts'
+import { expect, joinFamily, noSidewaysScroll, otherBrowser, panel, signInAs, startFamily, test, watch, type Server } from './fixtures.ts'
 
 const dialog = (page: Page) => page.getByRole('dialog')
 const startButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /start yours/i })
@@ -35,7 +35,7 @@ test('register with a name and a role', async ({ page, browser, server }) => {
   await expect(startButton(page)).toHaveCount(0)
   await expect(page.locator('.start-cta')).toHaveCount(0)
   const menu = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true })
-  for (const name of ['Timeline', 'Family', 'Gallery']) await expect(menu.getByRole('link', { name })).toBeVisible()
+  for (const name of ['Journey', 'Vision', 'Values', 'Family']) await expect(menu.getByRole('link', { name })).toBeVisible()
   await noSidewaysScroll(page)
 
   const visitor = await other(browser, server)
@@ -299,7 +299,7 @@ test('keeping the roadmap with a login that has an older family says what happen
   await expect(ben.page.getByRole('textbox', { name: 'Husband' })).toHaveValue('Benny')
   await expect(page.getByRole('button', { name: 'Create a share link' })).toBeVisible()
   await page.getByRole('banner').getByRole('button', { name: /^Notifications/ }).click()
-  await expect(page.getByRole('banner')).toContainText('Ben left this family, because their login already had another one. It is hidden from the gallery until you show it again.')
+  await expect(panel(page)).toContainText('Ben left this family, because their login already had another one. It is hidden from the gallery until you show it again.')
   await Promise.all([old.context.close(), ben.context.close()])
 })
 
