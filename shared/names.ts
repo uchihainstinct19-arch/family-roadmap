@@ -1,4 +1,4 @@
-import type { FamilyName, GalleryCard, PublicFamily, PublicValue, Role, T } from './types.ts'
+import type { FamilyName, GalleryCard, Notice, PublicFamily, PublicValue, Role, T } from './types.ts'
 import { PRESET_VALUES, QUADRANTS } from './vocabulary.ts'
 import { endYear } from './years.ts'
 
@@ -38,3 +38,16 @@ export const toCard = (f: PublicFamily): GalleryCard => ({
   missionEnds: f.missions.map(endYear),
   published: f.version !== null,
 })
+
+/** A notice in the reader's language. */
+export function noticeText(n: Pick<Notice, 'type' | 'params'>, t: T): string {
+  if (n.type === 'declined') return t('Your invitation was declined. You can share a new link.', 'Undangan Anda ditolak. Anda bisa membagikan tautan baru.')
+  const { name } = n.params, missions = Number(n.params.missions), values = Number(n.params.values)
+  if (!missions) return t(`${name} joined the family.`, `${name} bergabung dengan keluarga.`)
+  const some = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
+  return t(
+    `${name} joined with ${some(missions, 'mission')}${values ? ` and ${some(values, 'new value')}` : ''}.`,
+    `${name} bergabung membawa ${missions} misi${values ? ` dan ${values} nilai baru` : ''}.`)
+}
+/** The page a notice is about. */
+export const noticeLink = (_n: Pick<Notice, 'type'>) => '/family'

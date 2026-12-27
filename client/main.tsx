@@ -18,6 +18,7 @@ import { MeProvider, useMe } from './lib/me.tsx'
 import { FamilyPage } from './pages/FamilyPage.tsx'
 import { Gallery } from './pages/Gallery.tsx'
 import { Home } from './pages/Home.tsx'
+import { Join } from './pages/Join.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 import { OtherStart } from './pages/OtherStart.tsx'
 import { Step01 } from './pages/Step01.tsx'
@@ -48,6 +49,7 @@ function App() {
             <Route path="/" element={<Member><Home /></Member>} />
             <Route path="/gallery" element={<Gallery />} />
             <Route path="/f/:id" element={<FamilyPage />} />
+            <Route path="/join/:token" element={<Join />} />
             <Route path="/family" element={<Member><Step01 /></Member>} />
             <Route path="/vision" element={<Member><Vision /></Member>} />
             <Route path="/other-start" element={<Member><OtherStart /></Member>} />
@@ -55,7 +57,7 @@ function App() {
           </Routes>
         )}
       </main>
-      {!loading && !failed && (member ? <TabBar /> : <StartCta />)}
+      {!loading && !failed && (member ? <TabBar /> : !pathname.startsWith('/join/') && <StartCta />)}
     </StartDialogProvider>
   )
 }

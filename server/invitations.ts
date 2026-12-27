@@ -33,9 +33,9 @@ export type InvitationView = { status: Exclude<Invitation['status'], 'pending'>;
 }
 
 type Db = pg.Pool | pg.PoolClient
-const findInvitation = async (db: Db, token: string) => (await db.query(
+const findInvitation = async (db: Db, token: string) => (!/^[\w-]{1,64}$/.test(token) ? undefined : (await db.query(
   `select id, family_id, expires_at, case when status = 'pending' and expires_at <= now() then 'expired' else status end as status
-   from invitation where token = $1`, [token])).rows[0]
+   from invitation where token = $1`, [token])).rows[0])
 
 async function findOpener(db: Db, userId: string | null, familyId: string): Promise<{ you: Opener; soloFamily: string | null; name: string | null }> {
   if (!userId) return { you: 'visitor', soloFamily: null, name: null }

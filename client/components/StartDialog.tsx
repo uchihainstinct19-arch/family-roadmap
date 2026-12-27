@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Me } from '../../server/account.ts'
 import type { Role } from '../../shared/types.ts'
 import { roleLabel } from '../../shared/vocabulary.ts'
@@ -29,6 +29,7 @@ export function StartDialogProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
 
   async function arrive() {
@@ -49,7 +50,8 @@ export function StartDialogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!login) return
     setParams({}, { replace: true })
-    if (login === 'done') arrive()
+    // The join page already knows who is here now, and goes on from there.
+    if (login === 'done') { if (!pathname.startsWith('/join/')) arrive() }
     else toast(reason === 'account_not_linked'
       ? t('This email already has a login here. Use the emailed code, or the login you used first.', 'Email ini sudah punya login di sini. Pakai kode lewat email, atau login yang pertama Anda pakai.')
       : t('That login did not work. Try again.', 'Login itu tidak berhasil. Coba lagi.'))

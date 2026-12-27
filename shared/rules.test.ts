@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exampleFamilies } from './examples.ts'
-import { familyName, toCard, valueName } from './names.ts'
+import { familyName, noticeText, toCard, valueName } from './names.ts'
 import type { FamilyName, T } from './types.ts'
 import { duration, endYear, milestoneYear, progress } from './years.ts'
 
@@ -70,4 +70,12 @@ test('examples are complete and point only at their own values', () => {
     const known = new Set(f.values.map(v => v.id))
     for (const m of f.missions) assert.ok(m.valueIds.length && m.valueIds.every(v => known.has(v)), m.title)
   }
+})
+
+test('a notice reads well for any number', () => {
+  const joined = (missions: number, values: number) => ({ type: 'joined' as const, params: { name: 'Ben', missions, values } })
+  assert.equal(noticeText(joined(0, 0), en), 'Ben joined the family.')
+  assert.equal(noticeText(joined(1, 0), en), 'Ben joined with 1 mission.')
+  assert.equal(noticeText(joined(3, 1), en), 'Ben joined with 3 missions and 1 new value.')
+  assert.equal(noticeText(joined(3, 2), id), 'Ben bergabung membawa 3 misi dan 2 nilai baru.')
 })

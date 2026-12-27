@@ -5,6 +5,7 @@ import { roleLabel } from '../../shared/vocabulary.ts'
 import { useLang } from '../lib/lang.tsx'
 import { useMe } from '../lib/me.tsx'
 import { Avatar } from './Avatar.tsx'
+import { Bell } from './Bell.tsx'
 import type { IconName } from './Icon.tsx'
 import { useStartDialog } from './StartDialog.tsx'
 
@@ -43,6 +44,7 @@ export function Header() {
           <button aria-pressed={lang === 'en'} aria-label="English" onClick={() => chooseLanguage('en')}>EN</button>
           <button aria-pressed={lang === 'id'} aria-label="Bahasa Indonesia" onClick={() => chooseLanguage('id')}>ID</button>
         </div>
+        {family && <Bell />}
         <div className="who">
           {family
             ? (['wife', 'husband'] as const).map(role => {

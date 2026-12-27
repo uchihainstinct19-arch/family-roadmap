@@ -80,7 +80,8 @@ export async function otherBrowser(browser: Browser, server: Server, options: Br
 export async function call(page: Page, server: Server, method: string, path: string, data?: unknown) {
   const r = await page.request.fetch(`${server.url}/api${path}`, { method, headers: { origin: server.url }, data: data as object })
   expect(r.ok(), `${method} ${path}: ${r.status()} ${await r.text()}`).toBe(true)
-  return r.status() === 204 ? null : r.json()
+  const text = await r.text()
+  return text ? JSON.parse(text) : null
 }
 export const family = async (page: Page, server: Server): Promise<MemberFamily> => (await call(page, server, 'GET', '/me')).family
 

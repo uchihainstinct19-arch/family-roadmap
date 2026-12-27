@@ -5,8 +5,8 @@ import { useMe } from '../lib/me.tsx'
 
 type Failure = { code?: string; status: number }
 
-/** Google, Facebook and an emailed code, whichever this server is set up for. */
-export function SignInOptions({ onDone }: { onDone(): Promise<void> }) {
+/** Google, Facebook and an emailed code, whichever this server is set up for. Google and Facebook come back to `returnTo`. */
+export function SignInOptions({ onDone, returnTo = '/gallery' }: { onDone(): Promise<void>; returnTo?: string }) {
   const { t, lang } = useLang()
   const { config } = useMe()
   const [email, setEmail] = useState('')
@@ -34,7 +34,7 @@ export function SignInOptions({ onDone }: { onDone(): Promise<void> }) {
   }
 
   const social = (provider: 'google' | 'facebook') =>
-    attempt(() => authClient.signIn.social({ provider, callbackURL: '/gallery?login=done', errorCallbackURL: '/gallery?login=failed' }))
+    attempt(() => authClient.signIn.social({ provider, callbackURL: `${returnTo}?login=done`, errorCallbackURL: `${returnTo}?login=failed` }))
 
   async function send() {
     const address = email.trim().toLowerCase()

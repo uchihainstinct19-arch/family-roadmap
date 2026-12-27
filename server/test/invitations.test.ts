@@ -91,6 +91,7 @@ test('used, revoked, expired and unknown links do not open', async () => {
   const ben = await person()
   assert.deepEqual(await look(ben, 'unknown'), [404, { error: 'not_found' }])
   assert.deepEqual(await join(ben, 'unknown'), [404, { error: 'not_found' }])
+  for (const damaged of ['%00', 'a%2Fb', '%F0%9F%98%80', 'x'.repeat(400)]) assert.equal((await ben.get(`/api/invitations/${damaged}`)).status, 404, damaged)
 
   await t.pool.query(`update invitation set expires_at = now() - interval '1 second'`)
   assert.deepEqual(await look(ben, link), [200, { status: 'expired', you: 'free' }])
