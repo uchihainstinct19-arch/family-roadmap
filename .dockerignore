@@ -6,4 +6,4 @@ docs
 e2e
 .git
 .superpowers
-.env
+.env*

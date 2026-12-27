@@ -1,0 +1,68 @@
+# Family Roadmap
+
+A couple sorts their values, writes missions, plans them together, and follows everything on one timeline that ends at Heaven. In English and Bahasa Indonesia.
+
+Built so far (phase 1): the family gallery, every family's read-only map and timeline, registering with a name and a role, and logging in with an emailed code, Google or Facebook. The design is in `docs/superpowers/specs/`, the original brief in `docs/reference/`.
+
+## Run it
+
+```sh
+docker compose up --build
+```
+
+Open <http://localhost:3300>. No email is sent on your own computer: login codes appear in the log.
+
+```sh
+docker compose logs app | grep "login code"
+```
+
+`docker compose down` stops it and keeps the data. Adding `-v` also deletes the data.
+
+## Develop it
+
+Needs Node 23.6 or newer, and Docker for the database.
+
+```sh
+npm install
+cp .env.example .env.local
+npm run db            # Postgres on port 5435
+npm run dev:server    # the API on port 3300
+npm run dev:client    # the page on port 5300, in a second terminal
+```
+
+Open <http://localhost:5300>. `node server/seed.ts` adds a complete family to look at.
+
+| Command | What it does |
+|---|---|
+| `npm test` | Server and shared tests, against a separate `roadmap_test` database |
+| `npm run e2e` | Browser tests at desktop, tablet and phone size; first time: `npx playwright install chromium` |
+| `npm run typecheck` | TypeScript |
+
+## Put it on Railway
+
+Railway does not read `docker-compose.yml`. It builds the `Dockerfile`, and its own PostgreSQL takes the place of the `db` service.
+
+1. Create a project and add **PostgreSQL**.
+2. Add a service from this GitHub repository.
+3. Give the service these variables:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+   | `BETTER_AUTH_SECRET` | the output of `openssl rand -base64 32` |
+   | `PORT` | `3300` |
+
+4. Under Networking, generate a domain for port 3300. Set `BETTER_AUTH_URL` to it, including `https://` and without a slash at the end, then redeploy.
+5. Set up at least one way to log in. **Without one, a person who loses their browser data loses their family for good.**
+
+   | Login | Variables | Callback to register with the provider |
+   |---|---|---|
+   | Emailed code, through [Resend](https://resend.com) | `RESEND_API_KEY`, `MAIL_FROM` | |
+   | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `<address>/api/auth/callback/google` |
+   | Facebook | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` | `<address>/api/auth/callback/facebook` |
+
+   `MAIL_FROM` is a sender on a domain verified with Resend, like `Family Roadmap <hello@example.com>`. A login button appears only when its variables are set.
+
+Keep the service at **one replica**, as `railway.json` sets it.
+
+`SHOW_EXAMPLES=false` removes the five invented families from the gallery.
