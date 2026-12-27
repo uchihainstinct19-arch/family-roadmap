@@ -127,7 +127,7 @@ function StartDialog({ copy, forgetCopy, onClose }: { copy: Source | null; forge
         <h2 id="start-title">{t('Start your family roadmap', 'Mulai peta jalan keluarga Anda')}</h2>
         {signedIn && <p>{t('There is no family on this login yet. Start one here.', 'Belum ada keluarga pada login ini. Mulai di sini.')}</p>}
         {copy && <p>{copy.missions
-          ? t(`You start with the values, vision and missions of ${copy.name}, and change them as you like. The missions wait as your private drafts until the missions step opens.`, `Anda mulai dengan nilai, visi, dan misi ${copy.name}, lalu mengubahnya sesuka Anda. Misinya menunggu sebagai draf pribadi Anda sampai langkah misi dibuka.`)
+          ? t(`You start with the values, vision and missions of ${copy.name}, and change them as you like. The missions become your private drafts.`, `Anda mulai dengan nilai, visi, dan misi ${copy.name}, lalu mengubahnya sesuka Anda. Misinya menjadi draf pribadi Anda.`)
           : t(`You start with the values and vision of ${copy.name}, and change them as you like.`, `Anda mulai dengan nilai dan visi ${copy.name}, lalu mengubahnya sesuka Anda.`)}</p>}
         <form onSubmit={create} noValidate>
           <label className="field">

@@ -80,7 +80,7 @@ function VisionForm({ family }: { family: MemberFamily }) {
     if (!small) { toast(t('That file could not be read as an image', 'Berkas itu tidak bisa dibaca sebagai gambar')); return }
     await change('/family/vision/image', 'PUT', small).catch(failed)
   }
-  const skip = () => save({ skipped: true }).then(() => navigate('/'), failed)
+  const skip = () => save({ skipped: true }).then(() => navigate('/missions'), failed)
 
   const other = otherRole(role), partner = family.members[other]
   return <>
@@ -132,7 +132,7 @@ function VisionForm({ family }: { family: MemberFamily }) {
     </div>
     <footer className="page-foot">
       {written
-        ? <Link className="btn" to="/">{t('Open the timeline', 'Buka linimasa')}</Link>
+        ? <Link className="btn" to="/missions">{t('Continue to your missions', 'Lanjut ke misi Anda')}</Link>
         : <>
           <button className="btn" onClick={skip}>{t('Skip for now', 'Lewati dulu')}</button>
           <span className="why">{t('The vision is optional. You can write it later, once your missions show you where you are heading.', 'Visi bersifat opsional. Anda bisa menulisnya nanti, setelah misi menunjukkan arah Anda.')}</span>

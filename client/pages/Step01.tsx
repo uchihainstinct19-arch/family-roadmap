@@ -99,7 +99,7 @@ export function Step01() {
       <ValuesEditor />
       <footer className="page-foot">
         {family.values.length
-          ? <Link className="btn" to="/vision">{t('Continue', 'Lanjut')}</Link>
+          ? <><Link className="btn" to="/vision">{t('Continue', 'Lanjut')}</Link><Link className="link" to="/missions">{t('Skip the vision and write missions', 'Lewati visi dan tulis misi')}</Link></>
           : <><button className="btn" disabled>{t('Continue', 'Lanjut')}</button><span className="why">{t('Add a name and at least one value to continue.', 'Isi nama dan minimal satu nilai untuk melanjutkan.')}</span></>}
       </footer>
     </section>

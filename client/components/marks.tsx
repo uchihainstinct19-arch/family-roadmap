@@ -1,3 +1,4 @@
+import type { Alignment } from '../../shared/alignment.ts'
 import type { Flag, PublicFamily, PublicMission } from '../../shared/types.ts'
 import { valueName } from '../../shared/names.ts'
 import { flagInfo, roleLabel } from '../../shared/vocabulary.ts'
@@ -18,4 +19,10 @@ export function OwnerMark({ family, mission }: { family: PublicFamily; mission: 
 export function ValueTags({ family, ids }: { family: PublicFamily; ids: string[] }) {
   const { t } = useLang()
   return <p className="tagrow">{family.values.filter(v => ids.includes(v.id)).map(v => <span className="tag" key={v.id}>{valueName(v, t)}</span>)}</p>
+}
+
+/** How well a mission fits, in three steps and always with the word. */
+export function Pips({ alignment: { level } }: { alignment: Alignment }) {
+  const { t } = useLang()
+  return <span className={`align align-${level}`}><i /><i /><i /><em>{[t('Loose', 'Lemah'), t('Good', 'Baik'), t('Strong', 'Kuat')][level - 1]}</em></span>
 }

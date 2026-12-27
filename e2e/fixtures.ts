@@ -96,3 +96,9 @@ export async function joinFamily(page: Page, inviter: Page, server: Server, name
   await call(page, server, 'POST', '/auth/sign-in/anonymous', {})
   await call(page, server, 'POST', `/invitations/${f.invitation!.url!.split('/join/')[1]}/accept`, { name, role: f.role === 'wife' ? 'husband' : 'wife' })
 }
+/** Writes a mission without going through the page. Gives its id. */
+export async function addMission(page: Page, server: Server, fields: object): Promise<string> {
+  const { id } = await call(page, server, 'POST', '/missions')
+  await call(page, server, 'PATCH', `/missions/${id}`, fields)
+  return id
+}

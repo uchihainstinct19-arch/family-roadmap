@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from './api.ts'
-import { useFamily } from './me.tsx'
+import { useMe } from './me.tsx'
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'failed' | 'refused'
 const PAUSE = 600, RETRY = 5_000
@@ -74,10 +74,10 @@ addEventListener('beforeunload', e => {
 /**
  * A text that saves itself shortly after typing stops, on leaving the field and on leaving the page.
  * What someone is typing is never replaced: a value from elsewhere waits until they have left the field and it is saved.
- * `name` tells the family's fields apart. `save` gives false when it worked but the newest value could not be read back.
+ * `name` tells the fields of a family, or of someone without one, apart. `save` gives false when it worked but the newest value could not be read back.
  */
 export function useSaved(name: string, value: string, save: (text: string) => Promise<boolean>) {
-  const key = `${useFamily().id}:${name}`
+  const key = `${useMe().me?.family?.id ?? 'own'}:${name}`
   const [f] = useState<Field>(() => fields.get(key) ?? {
     key, text: '', state: 'idle', timer: 0, run: Promise.resolve(), dirty: false, busy: false, focused: false, mounted: false, fresh: true, stuck: false,
     save, setDraft() {}, setState() {},
@@ -117,4 +117,11 @@ export function useSaved(name: string, value: string, save: (text: string) => Pr
       else follow(f)
     },
   }
+}
+
+/** A choice that shows at once and is saved like a text: one after the other, and tried again when the connection was lost. */
+export function useChoice<V extends string | number>(name: string, value: V, save: (value: V) => Promise<boolean>) {
+  const read = (text: string) => (typeof value === 'number' ? Number(text) : text) as V
+  const f = useSaved(name, String(value), text => save(read(text)))
+  return { value: read(f.text), state: f.state, choose(v: V) { f.onChange(String(v)); f.flush() } }
 }

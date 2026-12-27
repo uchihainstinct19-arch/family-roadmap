@@ -4,12 +4,12 @@ import { expect, family, noSidewaysScroll, otherBrowser, test, watch } from './f
 const words = {
   en: {
     start: /start yours/i, name: 'Your name', wife: 'Wife', husband: 'Husband', create: 'Create my family', continue: 'Continue', why: 'Why this matters to us', square: 'Live it now', join: 'Join the family',
-    familyName: 'The Ana & Ben Family', statement: 'Vision statement', agree: 'Ana: I agree with this wording', saw: 'Ben has not agreed to this wording yet.', timeline: 'Open the timeline',
+    familyName: 'The Ana & Ben Family', statement: 'Vision statement', agree: 'Ana: I agree with this wording', saw: 'Ben has not agreed to this wording yet.', missions: 'Continue to your missions',
     listed: 'Show our roadmap in the family gallery', faith: 'Faith', love: 'Love', health: 'Health', gone: 'There is nothing here',
   },
   id: {
     start: /^(Ayo mulai milik Anda|Mulai)$/i, name: 'Nama Anda', wife: 'Istri', husband: 'Suami', create: 'Buat keluarga saya', continue: 'Lanjut', why: 'Mengapa ini penting bagi kami', square: 'Jalani sekarang', join: 'Bergabung dengan keluarga',
-    familyName: 'Keluarga Ana & Ben', statement: 'Pernyataan visi', agree: 'Ana: saya setuju dengan rumusan ini', saw: 'Ben belum menyetujui rumusan ini.', timeline: 'Buka linimasa',
+    familyName: 'Keluarga Ana & Ben', statement: 'Pernyataan visi', agree: 'Ana: saya setuju dengan rumusan ini', saw: 'Ben belum menyetujui rumusan ini.', missions: 'Lanjut ke misi Anda',
     listed: 'Tampilkan peta jalan kami di galeri keluarga', faith: 'Iman', love: 'Kasih', health: 'Kesehatan', gone: 'Tidak ada apa-apa di sini',
   },
 }
@@ -57,7 +57,9 @@ for (const lang of ['en', 'id'] as const) {
     await ana.getByRole('checkbox', { name: w.agree }).check()
     await expect(ben.page.locator('.ok-line')).toContainText('Ana')
     await noSidewaysScroll(ben.page)
-    await ben.page.getByRole('link', { name: w.timeline }).click()
+    await ben.page.getByRole('link', { name: w.missions }).click()
+    await expect(ben.page.locator('.vision-quote')).toContainText('A home with an open door')
+    await ben.page.goto('/')
     await expect(ben.page.locator('main')).toContainText('A home with an open door')
     await noSidewaysScroll(ben.page)
 

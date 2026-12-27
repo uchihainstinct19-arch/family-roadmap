@@ -9,9 +9,10 @@ import { Bell } from './Bell.tsx'
 import type { IconName } from './Icon.tsx'
 import { useStartDialog } from './StartDialog.tsx'
 
-/** The member menu. Later phases add Missions, Values and Settings. The phone's tab bar has no room for all of them. */
+/** The member menu. A later phase adds Settings. The phone's tab bar has no room for all of them. */
 export const memberPages = (t: T): { to: string; label: string; icon: IconName; wide?: boolean }[] => [
   { to: '/', label: t('Timeline', 'Linimasa'), icon: 'route' },
+  { to: '/missions', label: t('Missions', 'Misi'), icon: 'flag' },
   { to: '/family', label: t('Family', 'Keluarga'), icon: 'users' },
   { to: '/vision', label: t('Vision', 'Visi'), icon: 'eye', wide: true },
   { to: '/gallery', label: t('Gallery', 'Galeri'), icon: 'album' },

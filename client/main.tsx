@@ -19,6 +19,7 @@ import { FamilyPage } from './pages/FamilyPage.tsx'
 import { Gallery } from './pages/Gallery.tsx'
 import { Home } from './pages/Home.tsx'
 import { Join } from './pages/Join.tsx'
+import { Missions } from './pages/Missions.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 import { OtherStart } from './pages/OtherStart.tsx'
 import { Step01 } from './pages/Step01.tsx'
@@ -54,6 +55,7 @@ function App() {
             <Route path="/join/:token" element={<Join />} />
             <Route path="/family" element={<Member><Step01 /></Member>} />
             <Route path="/vision" element={<Member><Vision /></Member>} />
+            <Route path="/missions" element={<Member><Missions /></Member>} />
             <Route path="/other-start" element={<Member><OtherStart /></Member>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
