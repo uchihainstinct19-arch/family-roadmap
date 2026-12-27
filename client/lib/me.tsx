@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Me } from '../../server/account.ts'
-import type { Lang } from '../../shared/types.ts'
+import type { Lang, MemberFamily } from '../../shared/types.ts'
 import { api } from './api.ts'
 import { useLang } from './lang.tsx'
 
@@ -9,6 +9,8 @@ type MeValue = {
   me: Me | null; config: AppConfig; loading: boolean; failed: boolean
   /** Reads who is here again. Gives null when nobody is, and throws when the server was not reached. */
   refresh(): Promise<Me | null>
+  /** Reads it again quietly, after a change here or by the partner. What is on screen stays when that fails. */
+  sync(): Promise<void>
   chooseLanguage(l: Lang): void
 }
 /** Whether this server offers any way to sign in. */
@@ -21,9 +23,20 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const { lang, setLang } = useLang()
   const [state, setState] = useState({ me: null as Me | null, config: NO_CONFIG, loading: true, failed: false })
 
+  // Answers can arrive out of order. An older one never replaces a newer one.
+  const asked = useRef(0), shown = useRef(0)
+  const read = useCallback(async () => {
+    const turn = ++asked.current
+    const me = await api<Me | null>('/me')
+    if (turn < shown.current) return { me, stale: true }
+    shown.current = turn
+    return { me, stale: false }
+  }, [])
+
   const refresh = useCallback(async () => {
     try {
-      const [me, config] = await Promise.all([api<Me | null>('/me'), api<AppConfig>('/config')])
+      const [{ me, stale }, config] = await Promise.all([read(), api<AppConfig>('/config')])
+      if (stale) return me
       if (me?.language) setLang(me.language)
       setState({ me, config, loading: false, failed: false })
       return me
@@ -33,6 +46,10 @@ export function MeProvider({ children }: { children: ReactNode }) {
       throw e
     }
   }, [])
+  const sync = useCallback(async () => {
+    const answer = await read().catch(() => null)
+    if (answer && !answer.stale) setState(s => ({ ...s, me: answer.me }))
+  }, [read])
   useEffect(() => { refresh().catch(() => {}) }, [refresh])
 
   const { me } = state
@@ -42,14 +59,14 @@ export function MeProvider({ children }: { children: ReactNode }) {
   }, [me, lang])
 
   const value = useMemo<MeValue>(() => ({
-    ...state, refresh,
+    ...state, refresh, sync,
     chooseLanguage(l) {
       setLang(l)
       if (!state.me) return
       setState(s => ({ ...s, me: s.me && { ...s.me, language: l } }))
       api('/me', 'PATCH', { language: l }).catch(() => {})
     },
-  }), [state, refresh, setLang])
+  }), [state, refresh, sync, setLang])
   return <MeContext value={value}>{children}</MeContext>
 }
 
@@ -57,4 +74,11 @@ export function useMe(): MeValue {
   const v = useContext(MeContext)
   if (!v) throw new Error('useMe needs MeProvider')
   return v
+}
+
+/** The family of whoever is here. Only for pages inside <Member>. */
+export function useFamily(): MemberFamily {
+  const family = useMe().me?.family
+  if (!family) throw new Error('useFamily needs a member')
+  return family
 }

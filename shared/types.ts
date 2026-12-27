@@ -28,3 +28,22 @@ export type GalleryCard = Pick<PublicFamily, 'id' | 'example' | 'name' | 'member
   horizonYear: number; vision: string; values: PublicValue[]; valueCount: number
   missionEnds: number[]; published: boolean
 }
+
+export type Notice = { id: string; type: 'joined' | 'declined'; params: Record<string, string | number>; at: string; read: boolean }
+export type Note = { id: string; by: Role; name: string; text: string; at: string }
+export type Invitation = { status: 'pending' | 'expired' | 'accepted' | 'declined' | 'revoked'; url: string | null; expiresAt: string }
+/** What one partner may see of their own family. Never sent to anyone else. */
+export type MemberFamily = PublicFamily & {
+  role: Role; listed: boolean; description: string
+  /** The invited partner's name, empty once they have joined. */
+  partnerName: string
+  /** Why each value matters, by value id. */
+  notes: Record<string, string>
+  /** The latest share link. Its address is there only while it works. */
+  invitation: Invitation | null
+  /** The vision as it is being written; `vision` is there only once it has a statement. */
+  visionDraft: {
+    title: string; statement: string; horizonYear: number | null; valueIds: string[]; skipped: boolean
+    agreed: Record<Role, boolean>; image: string | null; discussion: Note[]
+  }
+}

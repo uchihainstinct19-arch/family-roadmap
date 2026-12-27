@@ -2,7 +2,7 @@ import { after, before, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { GalleryCard, PublicFamily } from '../../shared/types.ts'
 import { seedFamily } from '../seed.ts'
-import { client, testApp, type TestApp } from './helpers.ts'
+import { client, signInAs, testApp, type TestApp } from './helpers.ts'
 
 let t: TestApp
 before(async () => { t = await testApp() })
@@ -17,14 +17,6 @@ function paths(v: unknown, at = ''): string[] {
   if (Array.isArray(v)) return v.flatMap(x => paths(x, `${at}[]`))
   if (v && typeof v === 'object') return Object.entries(v).flatMap(([k, x]) => paths(x, at ? `${at}.${k}` : k))
   return [at]
-}
-
-/** Signs a browser in as someone the seed created. */
-async function signInAs(userId: string) {
-  const c = client(t)
-  const { rows: [u] } = await t.pool.query('select email from "user" where id = $1', [userId])
-  await c.signInWithCode(u.email)
-  return c
 }
 
 test('only the allowed fields leave the server', async () => {
@@ -96,12 +88,12 @@ test('hidden and unknown look the same', async () => {
   }))
   for (const a of answers) assert.deepEqual(a, [404, '{"error":"not_found"}'])
   assert.deepEqual((await gallery(client(t))).cards, [])
-  assert.equal((await (await signInAs(userIds.wife)).get(`/api/families/${publicId}`)).status, 200)
+  assert.equal((await (await signInAs(t, userIds.wife)).get(`/api/families/${publicId}`)).status, 200)
 })
 
 test('either partner can hide the family, nobody else', async () => {
   const { publicId, userIds } = await seedFamily(t.pool)
-  const adi = await signInAs(userIds.husband)
+  const adi = await signInAs(t, userIds.husband)
   assert.equal((await client(t).patch('/api/family', { listed: false })).status, 401)
   assert.equal((await adi.patch('/api/family', { listed: 'no' })).status, 400)
   assert.equal((await adi.patch('/api/family', { listed: false })).status, 204)
@@ -118,12 +110,12 @@ test('someone without a family cannot change one', async () => {
   const c = client(t)
   await c.anonymous()
   assert.equal((await c.patch('/api/family', { listed: false })).status, 404)
-  assert.equal((await c.get('/api/family')).status, 404)
+  assert.equal((await c.me()).family, null)
 })
 
 test('a member reads their own family', async () => {
   const { publicId, userIds } = await seedFamily(t.pool, { listed: false })
-  const f = await (await (await signInAs(userIds.husband)).get('/api/family')).json() as any
+  const f = (await (await signInAs(t, userIds.husband)).me()).family
   assert.equal(f.id, publicId)
   assert.equal(f.role, 'husband')
   assert.equal(f.listed, false)
@@ -131,7 +123,7 @@ test('a member reads their own family', async () => {
 
 test('my family is listed once', async () => {
   const { publicId, userIds } = await seedFamily(t.pool)
-  const g = await gallery(await signInAs(userIds.wife))
+  const g = await gallery(await signInAs(t, userIds.wife))
   assert.equal(g.own?.id, publicId)
   assert.deepEqual(g.cards, [])
 })

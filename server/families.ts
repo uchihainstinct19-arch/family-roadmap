@@ -64,7 +64,7 @@ export async function publicView(pool: pg.Pool, familyIds: string[]): Promise<Pu
       id: f.public_id, example: false, name, startingYear: f.starting_year,
       members: { wife: member('wife'), husband: member('husband') },
       vision: vision ? {
-        title: vision.title, statement: vision.statement, horizonYear: vision.horizon_year ?? f.starting_year + 20,
+        title: vision.title, statement: vision.statement, horizonYear: Math.max(f.starting_year, vision.horizon_year ?? f.starting_year + 20),
         valueIds: vision.value_ids.filter((v: string) => known.has(v)),
       } : null,
       values: own.map(v => ({ id: v.id, presetKey: v.preset_key, name: v.name, quadrant: v.quadrant })),
@@ -89,16 +89,6 @@ export async function readFamily(pool: pg.Pool, publicId: string, userId: string
   return (await publicView(pool, rows.map(r => r.id)))[0] ?? null
 }
 
-export type OwnFamily = PublicFamily & { listed: boolean; role: Role }
-
-export async function readOwnFamily(pool: pg.Pool, userId: string): Promise<OwnFamily | null> {
-  const { rows: [m] } = await pool.query(
-    'select f.id, f.listed_in_gallery, m.role from family_member m join family f on f.id = m.family_id where m.user_id = $1', [userId])
-  if (!m) return null
-  const [f] = await publicView(pool, [m.id])
-  return { ...f, listed: m.listed_in_gallery, role: m.role }
-}
-
 export async function setListed(pool: pg.Pool, userId: string, listed: boolean): Promise<boolean> {
   const { rowCount } = await pool.query(
     'update family set listed_in_gallery = $2 where id = (select family_id from family_member where user_id = $1)', [userId, listed])
@@ -118,8 +108,8 @@ function readCursor(cursor: string): [time: string, id: string] | null {
   }
 }
 
-/** One page of the gallery, newest first. Null when the cursor is damaged. */
-export async function readGallery(pool: pg.Pool, userId: string | null, cursor?: string): Promise<Gallery | null> {
+/** One page of other families, newest first. Null when the cursor is damaged. */
+export async function readGallery(pool: pg.Pool, userId: string | null, cursor?: string): Promise<Omit<Gallery, 'own'> | null> {
   const from = cursor ? readCursor(cursor) : null
   if (cursor && !from) return null
   const { rows } = await pool.query(
@@ -129,9 +119,7 @@ export async function readGallery(pool: pg.Pool, userId: string | null, cursor?:
        and ($2::bigint is null or (created_at, id) < (timestamptz 'epoch' + $2::bigint * interval '1 microsecond', $3::uuid))
      order by created_at desc, id desc limit $4`, [userId, from?.[0] ?? null, from?.[1] ?? null, PAGE + 1])
   const page = rows.slice(0, PAGE), last = page.at(-1)
-  const own = userId ? await readOwnFamily(pool, userId) : null
   return {
-    own: own && { ...toCard(own), listed: own.listed },
     cards: (await publicView(pool, page.map(r => r.id))).map(toCard),
     next: rows.length > PAGE ? Buffer.from(JSON.stringify([last.time, last.id])).toString('base64url') : null,
   }

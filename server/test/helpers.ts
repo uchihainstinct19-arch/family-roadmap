@@ -93,3 +93,11 @@ export function client(t: TestApp, origin: string | null = 'http://localhost:330
   }
   return self
 }
+
+/** Signs a browser in as someone the seed created. */
+export async function signInAs(t: TestApp, userId: string) {
+  const c = client(t)
+  const { rows: [u] } = await t.pool.query('select email from "user" where id = $1', [userId])
+  await c.signInWithCode(u.email)
+  return c
+}

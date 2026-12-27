@@ -1,38 +1,32 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import type { OwnFamily } from '../../server/families.ts'
 import { familyName } from '../../shared/names.ts'
 import { roleLabel } from '../../shared/vocabulary.ts'
 import { Avatar } from '../components/Avatar.tsx'
-import { LoadState } from '../components/LoadState.tsx'
 import { PageHead } from '../components/PageHead.tsx'
 import { SignInOptions } from '../components/SignInOptions.tsx'
 import { useToast } from '../components/Toast.tsx'
 import { api } from '../lib/api.ts'
 import { authClient } from '../lib/auth.ts'
 import { useLang } from '../lib/lang.tsx'
-import { useLoad } from '../lib/load.ts'
-import { hasLogin, useMe } from '../lib/me.tsx'
+import { hasLogin, useFamily, useMe } from '../lib/me.tsx'
 
 export function Step01() {
-  const { state, load } = useLoad<OwnFamily>('/family')
-  return typeof state === 'string' ? <LoadState state={state} retry={load} /> : <FamilySetup family={state} />
-}
-
-/** Names, invitation and values become editable in the next phase. */
-function FamilySetup({ family }: { family: OwnFamily }) {
+  const family = useFamily()
   const { t } = useLang()
-  const { me, config, refresh } = useMe()
+  const { me, config, refresh, sync } = useMe()
   const toast = useToast()
   const navigate = useNavigate()
   const { hash } = useLocation()
   const [listed, setListed] = useState(family.listed)
+  useEffect(() => setListed(family.listed), [family.listed])
   useEffect(() => { if (hash === '#keep') document.getElementById('keep')?.scrollIntoView() }, [hash])
 
   async function show(next: boolean) {
     setListed(next)
     try {
       await api('/family', 'PATCH', { listed: next })
+      await sync()
     } catch {
       setListed(!next)
       toast(t('That was not saved. Try again.', 'Belum tersimpan. Coba lagi.'))

@@ -5,28 +5,16 @@ import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
 import { secureHeaders } from 'hono/secure-headers'
 import type pg from 'pg'
+import { toCard } from '../shared/names.ts'
 import { readMe } from './account.ts'
 import type { Auth } from './auth.ts'
 import type { Config } from './config.ts'
-import { createFamily, readFamily, readGallery, readOwnFamily, setListed } from './families.ts'
+import { createFamily, readFamily, readGallery, setListed, type Gallery } from './families.ts'
+import { invalid, readBody, readName } from './input.ts'
+import { memberView } from './member-view.ts'
 
 export type Deps = { config: Config; pool: pg.Pool; auth: Auth }
 type Env = { Bindings: Partial<HttpBindings>; Variables: { userId: string | null } }
-
-const readBody = async (req: { json(): Promise<unknown> }): Promise<Record<string, unknown>> => {
-  const body = await req.json().catch(() => null)
-  return body && typeof body === 'object' ? body as Record<string, unknown> : {}
-}
-
-/** The name as typed, without outer spaces, or null when it cannot be used. */
-function readName(v: unknown): string | null {
-  if (typeof v !== 'string') return null
-  const name = v.trim()
-  const visible = name.replace(/[\p{Default_Ignorable_Code_Point}\s]/gu, '')
-  // Control characters, and the ones that turn the direction of the text around them.
-  const harmful = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(name)
-  return visible && !harmful && [...name].length <= 30 ? name : null
-}
 
 export function createApp({ config, pool, auth }: Deps) {
   const app = new Hono<Env>()
@@ -75,7 +63,6 @@ export function createApp({ config, pool, auth }: Deps) {
     if (!c.get('userId')) return c.json({ error: 'sign_in' }, 401)
     await next()
   })
-  const invalid = (field: string) => ({ error: 'invalid', field })
 
   api.get('/config', c => c.json({
     showExamples: config.showExamples,
@@ -86,7 +73,7 @@ export function createApp({ config, pool, auth }: Deps) {
 
   api.get('/me', async c => {
     const userId = c.get('userId')
-    return c.json(userId ? await readMe(pool, userId) : null)
+    return c.json(userId ? await readMe(pool, userId, origin) : null)
   })
 
   api.patch('/me', signedIn, async c => {
@@ -106,17 +93,15 @@ export function createApp({ config, pool, auth }: Deps) {
   })
 
   api.get('/gallery', async c => {
-    const page = await readGallery(pool, c.get('userId'), c.req.query('cursor'))
-    return page ? c.json(page) : c.json(invalid('cursor'), 400)
+    const userId = c.get('userId')
+    const page = await readGallery(pool, userId, c.req.query('cursor'))
+    if (!page) return c.json(invalid('cursor'), 400)
+    const own = userId ? await memberView(pool, userId, origin) : null
+    return c.json({ own: own && { ...toCard(own), listed: own.listed }, ...page } satisfies Gallery)
   })
 
   api.get('/families/:id', async c => {
     const f = await readFamily(pool, c.req.param('id'), c.get('userId'))
-    return f ? c.json(f) : c.json({ error: 'not_found' }, 404)
-  })
-
-  api.get('/family', signedIn, async c => {
-    const f = await readOwnFamily(pool, c.get('userId'))
     return f ? c.json(f) : c.json({ error: 'not_found' }, 404)
   })
 
