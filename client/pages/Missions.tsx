@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { alignment, type AlignmentFacts } from '../../shared/alignment.ts'
 import { horizonYear, otherRole } from '../../shared/names.ts'
+import { isSubmitted } from '../../shared/steps.ts'
 import type { WrittenMission } from '../../shared/types.ts'
 import { categoryName, FLAGS, flagInfo, roleLabel } from '../../shared/vocabulary.ts'
 import { duration } from '../../shared/years.ts'
+import { Icon } from '../components/Icon.tsx'
 import { FlagMark, Pips } from '../components/marks.tsx'
 import { MissionEditor } from '../components/MissionEditor.tsx'
 import { PageHead } from '../components/PageHead.tsx'
@@ -13,6 +15,7 @@ import { useToast } from '../components/Toast.tsx'
 import { api, ApiError } from '../lib/api.ts'
 import { useLang } from '../lib/lang.tsx'
 import { useFamily, useMe } from '../lib/me.tsx'
+import { flushAll } from '../lib/save.ts'
 
 /** Step 03: what each wants for the family, written in private. */
 export function Missions() {
@@ -20,19 +23,24 @@ export function Missions() {
   const { change, sync } = useMe()
   const family = useFamily()
   const toast = useToast()
-  const { mine } = family.written
+  const { mine, partner: theirs } = family.written, submitted = isSubmitted(mine)
   const [open, setOpen] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const facts: AlignmentFacts = { values: family.values, vision: family.vision, horizonYear: horizonYear(family) }
   const closed = !family.values.length
-  const me = family.members[family.role]!.name, partner = family.members[otherRole(family.role)]
+  const me = family.members[family.role]!.name, role = otherRole(family.role)
+  const partner = family.members[role]?.name ?? (family.partnerName || roleLabel(role, t))
 
-  const shown = mine.find(m => m.id === open)
+  const own = mine.find(m => m.id === open), shown = own ?? theirs?.find(m => m.id === open)
+  const [wasOwn, setWasOwn] = useState(true)
+  useEffect(() => { if (shown) setWasOwn(Boolean(own)) }, [shown, own])
   useEffect(() => {
     if (!open || shown) return
     setOpen(null)
-    toast(t('That mission is no longer here', 'Misi itu sudah tidak ada'))
+    toast(wasOwn ? t('That mission is no longer here', 'Misi itu sudah tidak ada') : t(`${partner} is revising these missions`, `${partner} sedang memperbaiki misinya`))
   }, [open, shown])
+
+  const failed = () => toast(t('That did not work. Try again.', 'Tidak berhasil. Coba lagi.'))
 
   async function write() {
     if (busy) return
@@ -47,6 +55,28 @@ export function Missions() {
     }
     setBusy(false)
   }
+  async function submit() {
+    if (busy) return
+    setBusy(true)
+    try {
+      if (!await flushAll()) toast(t('Your last words are not saved yet. Try again in a moment.', 'Tulisan terakhir Anda belum tersimpan. Coba lagi sebentar.'))
+      else {
+        await change('/missions/submit', 'POST')
+        toast(t('Your missions are submitted', 'Misi Anda sudah terkirim'))
+      }
+    } catch (e) {
+      const untitled = mine.find(m => !m.title.trim())
+      if (e instanceof ApiError && e.code === 'untitled' && untitled) {
+        setOpen(untitled.id)
+        toast(t('Give every mission a title before you submit', 'Beri judul setiap misi sebelum mengirim'))
+      } else failed()
+    }
+    setBusy(false)
+  }
+  const reopen = () => change('/missions/reopen', 'POST').then(() => {
+    flushAll()
+    toast(t('Your missions are private drafts again', 'Misi Anda kembali menjadi draf pribadi'))
+  }, failed)
   async function remove(id: string) {
     setOpen(null)
     try {
@@ -69,8 +99,8 @@ export function Missions() {
       <div className="cols wide-left">
         <div className="col">
           <div className="sec-row">
-            <h2 className="sec">{t('Drafts', 'Draf')} · {mine.length}</h2>
-            {!closed && <button className="btn ghost sm" disabled={busy} onClick={write}>{t('New mission', 'Misi baru')}</button>}
+            <h2 className="sec">{submitted ? t('Submitted', 'Terkirim') : t('Drafts', 'Draf')} · {mine.length}</h2>
+            {!closed && !submitted && <button className="btn ghost sm" disabled={busy} onClick={write}>{t('New mission', 'Misi baru')}</button>}
           </div>
           {mine.length > 0 && <MissionList missions={mine} facts={facts} onOpen={setOpen} />}
           {closed ? (
@@ -85,13 +115,33 @@ export function Missions() {
               <button className="btn sm" disabled={busy} onClick={write}>{t('Write your first mission', 'Tulis misi pertama Anda')}</button>
             </div>
           )}
-          <div className="sec-row"><h2 className="sec">{t('Missions of', 'Misi')} {partner?.name ?? (family.partnerName || roleLabel(otherRole(family.role), t))}</h2></div>
-          <p className="quiet">{t('Your partner has not joined yet.', 'Pasangan Anda belum bergabung.')} <Link className="link" to="/family">{t('Invite your partner', 'Undang pasangan Anda')}</Link></p>
+          <section aria-labelledby="theirs">
+            <div className="sec-row"><h2 className="sec" id="theirs">{t('Missions of', 'Misi')} {partner}</h2></div>
+            {theirs ? <MissionList missions={theirs} facts={facts} onOpen={setOpen} />
+              : family.members[role]
+                ? <p className="private"><Icon name="lock" size={16} />{t(`${partner} is writing privately. You will see these missions once they are submitted.`, `${partner} sedang menulis secara pribadi. Anda akan melihat misinya setelah dikirim.`)}</p>
+                : <p className="quiet">{t('Your partner has not joined yet.', 'Pasangan Anda belum bergabung.')} <Link className="link" to="/family">{t('Invite your partner', 'Undang pasangan Anda')}</Link></p>}
+          </section>
         </div>
         <FlagTable />
       </div>
+      {(submitted || !closed) && <footer className="page-foot">
+        {submitted ? <>
+          <span className="ok-line"><i />{family.members[role] ? t(`Submitted. ${partner} can read them.`, `Terkirim. ${partner} bisa membacanya.`) : t('Submitted. Your partner can read them after joining.', 'Terkirim. Pasangan Anda bisa membacanya setelah bergabung.')}</span>
+          <button className="link" onClick={reopen}>{t('Reopen and revise my missions', 'Buka kembali dan perbaiki misi saya')}</button>
+        </> : <>
+          <button className="btn" disabled={!mine.length || busy} onClick={submit}>{t('Submit my missions for alignment', 'Kirim misi saya untuk diselaraskan')}</button>
+          <span className="why">{mine.length
+            ? t(`${mine.length} mission${mine.length === 1 ? '' : 's'} · only you can see them until you submit.`, `${mine.length} misi · hanya Anda yang bisa melihatnya sampai dikirim.`)
+            : t('Write at least one mission first.', 'Tulis minimal satu misi dahulu.')}</span>
+        </>}
+      </footer>}
     </section>
-    {shown && <MissionEditor key={shown.id} mission={shown} values={family.values} facts={facts} editable state={t('Private draft', 'Draf pribadi')} onClose={() => setOpen(null)} onDelete={() => remove(shown.id)} />}
+    {shown && <MissionEditor key={shown.id} mission={shown} values={family.values} facts={facts}
+      editable={Boolean(own) && !submitted} state={shown.submitted ? t('Submitted', 'Terkirim') : t('Private draft', 'Draf pribadi')}
+      note={!own ? t(`This mission belongs to ${partner}. You can edit it together once the review begins.`, `Misi ini milik ${partner}. Bisa diubah bersama setelah tinjauan dimulai.`)
+        : submitted && <>{t('Submitted.', 'Terkirim.')} <button className="link" onClick={reopen}>{t('Reopen your submission', 'Buka kembali kiriman Anda')}</button> {t('to edit it.', 'untuk mengubahnya.')}</>}
+      onClose={() => setOpen(null)} onDelete={() => remove(shown.id)} />}
   </>
 }
 

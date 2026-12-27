@@ -38,6 +38,8 @@ async function send(f: Field): Promise<void> {
     if (f.dirty) return send(f)
     f.stuck = !(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429)
     tell(f, f.stuck ? 'failed' : 'refused')
+    // Missions that are submitted can be reopened. The words wait for that, and go with whatever is sent next.
+    if (e instanceof ApiError && e.code === 'submitted') f.dirty = true
     if (f.stuck && fields.get(f.key) === f) {
       f.dirty = true
       f.timer = window.setTimeout(flush, RETRY, f)
@@ -51,7 +53,11 @@ function flush(f: Field): Promise<void> {
   if (f.dirty && !f.busy) f.run = send(f)
   return f.run
 }
-export const flushAll = () => Promise.all([...fields.values()].map(flush))
+export async function flushAll(): Promise<boolean> {
+  const all = [...fields.values()]
+  await Promise.all(all.map(flush))
+  return all.every(f => !f.dirty && !f.busy)
+}
 
 /** Text for one family never ends up in another one that this browser opens later. */
 export function forgetOthers(familyId: string) {
