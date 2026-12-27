@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { deskFamily } from '../../shared/desk.ts'
-import { RoadmapState } from '../components/FamilyMap.tsx'
 import { Journey } from '../components/Journey.tsx'
+import { RoadmapState } from '../components/RoadmapState.tsx'
 import { useFamily } from '../lib/me.tsx'
 
 export function Home() {

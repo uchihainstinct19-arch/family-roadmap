@@ -6,6 +6,7 @@ import { useMe } from '../../lib/me.tsx'
 import { useScreen } from '../../lib/screen.ts'
 import { OwnDetails, useOwnSelected } from '../Details.tsx'
 import { Header } from '../Header.tsx'
+import { LangSwitch } from '../LangSwitch.tsx'
 import { KeepBanner } from '../KeepBanner.tsx'
 import { FlagTable } from '../MissionList.tsx'
 import { Dock } from './Dock.tsx'
@@ -20,7 +21,7 @@ import { PhoneBar, RailContents } from './Rail.tsx'
 export function Desk({ children }: { children: ReactNode }) {
   const { t } = useLang()
   const { me, loading } = useMe(), family = me?.family ?? null
-  const { selection, clear, setSlot, setDetail, filled } = useDesk()
+  const { selection, clear, setSlot, setDetail, setRail, filled } = useDesk()
   const screen = useScreen()
   const visiting = useLocation().pathname.startsWith('/f/'), own = useOwnSelected()
   const open = selection !== null, news = selection?.kind === 'news'
@@ -37,14 +38,18 @@ export function Desk({ children }: { children: ReactNode }) {
   }, [open, clear])
 
   return (
-    <div className={me ? 'desk' : 'open-desk'}>
-      <div className="desk-rail" inert={under}>{!me ? !loading && <Header /> : screen === 'phone' ? <PhoneBar /> : <header className="rail slab"><RailContents /></header>}</div>
+    <div className={me ? `desk ${visiting ? 'away' : ''}` : 'open-desk'}>
+      <div className="desk-rail" inert={under}>
+        {!me ? !loading && <Header />
+          : visiting ? screen === 'desktop' && <header className="rail slab"><div ref={setRail} /><LangSwitch /></header>
+            : screen === 'phone' ? <PhoneBar /> : <header className="rail slab"><RailContents /></header>}
+      </div>
       <div className="desk-mid" inert={under}><KeepBanner />{children}</div>
       {(me || open) && (
         <Panel label={t('Details', 'Rincian')} open={open} wide={Boolean(own)}>
           <div className="slot" ref={setSlot} hidden={open} />
           <div ref={setDetail} hidden={!open || news} />
-          {me && open && !news && (!visiting || selection.kind === 'unwritable') && <OwnDetails />}
+          {me && open && !news && !visiting && <OwnDetails />}
           {me && (open ? news : !filled) && (family ? <IdlePanel family={family} asked={news} /> : <div className="slot"><FlagTable /></div>)}
         </Panel>
       )}

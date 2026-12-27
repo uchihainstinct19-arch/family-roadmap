@@ -32,6 +32,8 @@ type Desk = {
   slot: HTMLElement | null; setSlot(e: HTMLElement | null): void
   /** Where a page puts what is selected on it, when only that page knows how to show it. */
   detail: HTMLElement | null; setDetail(e: HTMLElement | null): void
+  /** The left panel, while visiting another family. */
+  rail: HTMLElement | null; setRail(e: HTMLElement | null): void
   /** Whether the page put something in the slot. */
   filled: boolean; setFilled(yes: boolean): void
 }
@@ -46,6 +48,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ path: string; steps: Step[] }>({ path: pathname, steps: [] })
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [detail, setDetail] = useState<HTMLElement | null>(null)
+  const [rail, setRail] = useState<HTMLElement | null>(null)
   const [filled, setFilled] = useState(false)
   const [busy, setBusy] = useState(false)
   const working = useRef(false), here = useRef(pathname)
@@ -95,9 +98,9 @@ export function DeskProvider({ children }: { children: ReactNode }) {
         make(`/missions/${mission}/milestones`, t('Thirty milestones is the most.', 'Paling banyak tiga puluh milestone.'),
           id => setState(s => ({ ...s, steps: [...s.steps.slice(0, -1), { opener: s.steps.at(-1)?.opener ?? null, at: { kind: 'milestone', mission, id } }] })))
       },
-      slot, setSlot, detail, setDetail, filled, setFilled,
+      slot, setSlot, detail, setDetail, rail, setRail, filled, setFilled,
     }
-  }, [state, pathname, slot, detail, filled, writing, busy, t, sync])
+  }, [state, pathname, slot, detail, rail, filled, writing, busy, t, sync])
   return <DeskContext value={desk}>{children}</DeskContext>
 }
 

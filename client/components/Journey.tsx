@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { BEND, laneGap, layoutLanes, placeNames, placeSteps, stretches } from '../../shared/lanes.ts'
 import { familyName, orderValues, valueName } from '../../shared/names.ts'
@@ -11,7 +10,6 @@ import { missionOf, useDesk, type Selection } from '../lib/desk.tsx'
 import { useLang } from '../lib/lang.tsx'
 import { useScreen } from '../lib/screen.ts'
 import { Branch, type Placed } from './Branch.tsx'
-import { Details } from './Details.tsx'
 import { FlagMark } from './marks.tsx'
 import { useToast } from './Toast.tsx'
 
@@ -73,16 +71,18 @@ function place(family: PublicFamily, start: number, ppy: number, own: Set<string
  * The family's way through the years: one line to Heaven, and every mission a branch of it.
  * `draft` when nothing is published yet and it draws what this member can read; `own` are those only they can see.
  */
-export function Journey({ family, draft = false, own = NOBODY, home = false, children }: {
+export function Journey({ family, draft = false, own = NOBODY, home = false, keys, children }: {
   family: PublicFamily; draft?: boolean; own?: Set<string>
   /** On the family's own desk, where the vision and the missions can be opened. */
   home?: boolean
+  /** First in the toolbar. */
+  keys?: ReactNode
   /** Under the family's name. */
   children?: ReactNode
 }) {
   const { t } = useLang()
   const toast = useToast()
-  const { selection, select, clear, detail, write, addStep, busy } = useDesk()
+  const { selection, select, clear, write, addStep, busy } = useDesk()
   const wide = useScreen() === 'desktop'
   const data = useMemo(() => buildTimeline(family), [family])
   const span = data.end - data.start
@@ -300,6 +300,7 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, chi
   return (
     <div ref={root} className={`journey ${something ? 'has-sel' : ''}`} style={{ '--span': span } as CSSProperties}>
       <div className="jr-bar">
+        {keys}
         {home && (
           <div className="jr-keys">
             <button className="key sm" disabled={busy} onClick={write}>+ {t('Mission', 'Misi')}</button>
@@ -398,7 +399,6 @@ export function Journey({ family, draft = false, own = NOBODY, home = false, chi
       <svg className="ties" ref={ties} aria-hidden="true">
         {chosen && ['vision', ...chosen.valueIds].filter(id => id !== 'vision' || family.vision?.statement).map(id => <path key={id} data-to={id} />)}
       </svg>
-      {!home && selection && detail && createPortal(<Details family={family} />, detail)}
     </div>
   )
 }

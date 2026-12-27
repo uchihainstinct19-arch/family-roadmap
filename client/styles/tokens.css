@@ -30,7 +30,7 @@ main:focus{outline:none}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 /* ---------- type ---------- */
-h1,.sect-head h2,.block-head h2{font-family:var(--serif);font-weight:600;line-height:1.05;font-size:clamp(30px,4vw,46px);text-wrap:balance}
+h1{font-family:var(--serif);font-weight:600;line-height:1.05;font-size:clamp(30px,4vw,46px);text-wrap:balance}
 .num{font-variant-numeric:lining-nums}.dash{margin:0 .26em;font-weight:500}
 .kicker,.cap,.field>span,legend{font:700 10.5px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
 .kicker{margin-top:10px}.kicker.gold{color:var(--gold-ink)}
@@ -45,7 +45,7 @@ h1,.sect-head h2,.block-head h2{font-family:var(--serif);font-weight:600;line-he
 .icon{flex:none;display:block}
 
 /* ---------- materials ---------- */
-.slab,.panel,.bell-panel,dialog{background:var(--grain),var(--cream);border:0;border-radius:var(--r);box-shadow:var(--slab)}
+.slab,.panel,dialog{background:var(--grain),var(--cream);border:0;border-radius:var(--r);box-shadow:var(--slab)}
 .note-paper{background:var(--grain),#EFDFAB;border-radius:5px 5px 16px 5px;box-shadow:var(--raise),0 14px 22px -12px rgba(92,68,36,.5)}
 .clay{background:var(--grain),var(--cream);border:0;border-radius:15px;box-shadow:var(--raise);transition:transform var(--quick),box-shadow var(--quick)}
 .clay.must{background:var(--grain),#DDAC96}.clay.want{background:var(--grain),#D3C0E0}.clay.can{background:var(--grain),#C6D2B7}

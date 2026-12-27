@@ -1,5 +1,5 @@
 import { seedFamily } from '../server/seed.ts'
-import { expect, noSidewaysScroll, test, watch } from './fixtures.ts'
+import { call, dock, expect, noSidewaysScroll, startFamily, test, watch } from './fixtures.ts'
 
 test('a visitor lands on the gallery', async ({ page, server }) => {
   const problems = watch(page, server.url)
@@ -91,4 +91,30 @@ test('an unknown address explains itself', async ({ page }) => {
   await page.goto('/nowhere')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('nothing here')
   await expect(page.getByRole('link', { name: 'See the family gallery' })).toBeVisible()
+})
+
+test('the gallery on the desk', async ({ page, server }) => {
+  const { publicId } = await seedFamily(server.pool)
+  await page.goto('/gallery')
+  await expect(page.locator('.dock')).toHaveCount(0)
+  await expect(page.locator('.gcard')).toHaveCount(7)
+  await expect(page.locator('[data-panel], [data-rail]')).toHaveCount(0)
+
+  await call(page, server, 'POST', '/auth/sign-in/anonymous', {})
+  await page.reload()
+  await expect(dock(page).getByRole('link')).toHaveText(['My missions', 'Gallery'])
+  await expect(page.locator('.gcard')).toHaveCount(7)
+  await expect(page.locator('.start-cta')).toHaveCount(0)
+  await noSidewaysScroll(page)
+  await page.context().clearCookies()
+
+  await startFamily(page, server)
+  await page.reload()
+  await expect(page.locator('.gcard.own')).toBeVisible()
+  await noSidewaysScroll(page)
+  await page.locator(`.gcard[href="/f/${publicId}"]`).click()
+  await expect(page.locator('.visit')).toContainText('You are visiting The Santoso Family')
+  await expect(page.locator('.tl')).toBeVisible()
+  await expect(dock(page)).toBeVisible()
+  await noSidewaysScroll(page)
 })

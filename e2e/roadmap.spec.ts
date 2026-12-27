@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { seedFamily } from '../server/seed.ts'
-import { expect, noSidewaysScroll, panel, signInAs, test, watch } from './fixtures.ts'
+import { addMission, call, details, dock, expect, noSidewaysScroll, panel, signInAs, startFamily, test, watch, type Server } from './fixtures.ts'
 
 const SANTOSO = '/f/example-santoso'
 const line = (page: Page) => page.getByRole('group', { name: /^Family timeline/ })
@@ -164,7 +164,10 @@ test('opening a family by its address', async ({ page }) => {
 
 const branch = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) })
 
-test('the whole map is there', async ({ page, server }) => {
+const views = (page: Page) => page.getByRole('navigation', { name: 'Views' })
+const show = (page: Page, name: string) => views(page).getByRole('link', { name, exact: true }).click()
+
+test('a public family in three views', async ({ page, server }) => {
   const problems = watch(page, server.url)
   const { publicId } = await seedFamily(server.pool)
   await open(page, `/f/${publicId}`)
@@ -173,16 +176,36 @@ test('the whole map is there', async ({ page, server }) => {
   await expect(page.getByText('Build a loving family that grows together').first()).toBeVisible()
   await expect(page.getByText(/^Version 1 · /)).toBeVisible()
   await expect(page.locator('.tile')).toHaveCount(4)
-  for (const name of ['02—Connect', '03—Values']) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible()
+  const check = async (name: string) => {
+    await expect(views(page).locator('[aria-current=page]')).toHaveText(name)
+    await expect(page.getByRole('heading', { level: 1, name: 'The Santoso Family' })).toBeVisible()
+    await expect(page.locator('.tile')).toHaveCount(4)
+    await expect(page.locator('main').locator('input:enabled, textarea, select, [data-drag]')).toHaveCount(0)
+    expect(await page.content()).not.toContain('PRIVATE-')
+    await noSidewaysScroll(page)
+  }
+  await check('Journey')
+  await show(page, 'Vision')
+  await expect(page).toHaveURL(`${server.url}/f/${publicId}?view=vision`)
+  await expect(branch(page, 'Must have')).toBeVisible()
+  await expect(page.locator('.tl')).toHaveCount(0)
   await expect(page.getByText('A plan tells you what to do.')).toBeVisible()
   await expect(page.getByText('A family map tells you why.')).toBeVisible()
-  expect(await page.content()).not.toContain('PRIVATE-')
-  await noSidewaysScroll(page)
+  await check('Vision')
+  await show(page, 'Values')
+  await expect(page.getByRole('region', { name: /Live it now/ })).toContainText('Togetherness')
+  await check('Values')
+  await page.goBack()
+  await check('Vision')
+  await page.reload()
+  await check('Vision')
+  await page.goto(`/f/${publicId}?view=nonsense`)
+  await expect(page.locator('.tl')).toBeVisible()
   expect(problems).toEqual([])
 })
 
 test('connect groups missions by priority', async ({ page }) => {
-  await open(page)
+  await page.goto(`${SANTOSO}?view=vision`)
   for (const [name, count] of [['Must have', 3], ['Could have', 2], ['Want to have', 3], ['Later', 0]] as const) {
     await expect(branch(page, name).getByRole('heading').locator('em')).toHaveText(String(count))
     await expect(branch(page, name).getByRole('button')).toHaveCount(count)
@@ -197,7 +220,7 @@ test('connect groups missions by priority', async ({ page }) => {
 })
 
 test('a mission opens read-only', async ({ page }) => {
-  await open(page)
+  await page.goto(`${SANTOSO}?view=vision`)
   const opener = branch(page, 'Must have').getByRole('button', { name: /Be debt-free and secure/ })
   await opener.click()
   await expect(panel(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
@@ -233,7 +256,7 @@ test('nothing leads into editing', async ({ page, server }) => {
   await open(page, `/f/${publicId}`)
   await choose(page, 2028)
   const links = await page.locator('main a').evaluateAll(all => all.map(a => a.getAttribute('href')))
-  expect(links).toEqual(['/gallery'])
+  expect(links).toEqual(['/gallery', ...['', '?view=vision', '?view=values'].map(v => `/f/${publicId}${v}`)])
 })
 
 test('a family with nothing published', async ({ page, server }) => {
@@ -242,13 +265,14 @@ test('a family with nothing published', async ({ page, server }) => {
   await open(page, `/f/${publicId}`)
   await expect(page.getByText('Waiting for the partner to join')).toBeVisible()
   await expect(page.getByText('Missions appear here once both partners confirm the roadmap.')).toBeVisible()
+  await show(page, 'Vision')
   for (const name of ['Must have', 'Want to have', 'Could have', 'Later']) await expect(branch(page, name)).toContainText('Nothing here yet')
   await expect(page.locator('.duo b')).toHaveText('Maya')
   expect(problems).toEqual([])
 })
 
 test('the matrix keeps two columns', async ({ page }) => {
-  await open(page)
+  await page.goto(`${SANTOSO}?view=values`)
   const box = async (name: string) => (await page.getByRole('region', { name: new RegExp(name) }).boundingBox())!
   await expect.poll(async () => {
     const [now, over, share] = await Promise.all([box('Live it now'), box('Build over time'), box('Share the load')])
@@ -269,4 +293,33 @@ test('a member at home', async ({ page, server }) => {
   await expect(panel(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
   await page.goto(`/f/${publicId}`)
   await expect(page.locator('.sample-bar')).toBeVisible()
+})
+
+test('a member visiting another family', async ({ page, server }, { project }) => {
+  const { publicId } = await seedFamily(server.pool)
+  await startFamily(page, server)
+  await call(page, server, 'POST', '/family/values', { name: 'Faith' })
+  await addMission(page, server, { title: 'Our secret plan' })
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Our secret plan/ }).click()
+  await page.keyboard.press('Escape')
+  await page.goto(`/f/${publicId}`)
+  await expect(page.locator('.visit')).toHaveCount(1)
+  await expect(page.locator('.visit')).toContainText('You are visiting The Santoso Family')
+  if (project.name === 'desktop') await expect(page.locator('.rail .visit')).toBeVisible()
+  await expect(page.locator('[data-rail]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /New mission|\+ Mission/ })).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText('Our secret plan')
+  await expect(details(page)).toHaveCount(0)
+  await page.getByRole('button', { name: /^Be debt-free and secure/ }).click()
+  await expect(details(page).getByRole('heading', { name: 'Be debt-free and secure' })).toBeVisible()
+  await expect(details(page).getByRole('textbox')).toHaveCount(0)
+  await noSidewaysScroll(page)
+  await page.keyboard.press('Escape')
+  await show(page, 'Vision')
+  await expect(page.locator('.vb button.tag')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Back to your journey' }).click()
+  await expect(page).toHaveURL(`${server.url}/`)
+  await expect(page.locator('.br')).toHaveCount(1)
+  await expect(dock(page)).toBeVisible()
 })

@@ -138,7 +138,7 @@ test('visitors can open it on a listed family', async ({ page, server }) => {
   const problems = watch(page, server.url)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const f = exampleFamilies(en => en).find(f => f.missions.length)!
-  await page.goto(`/f/${f.id}`)
+  await page.goto(`/f/${f.id}?view=vision`)
   await page.locator('.vb-m').first().click()
   await show(page)
   await drawn(page)

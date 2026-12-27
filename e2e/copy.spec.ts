@@ -30,7 +30,7 @@ test('start with a copy of another family’s roadmap', async ({ page, server })
   await expect(page.getByRole('textbox', { name: 'Vision statement' })).toHaveValue(mine.vision!.statement)
   // One person has one family, so there is nothing to start any more.
   await page.goto(`/f/${publicId}`)
-  await expect(page.locator('.sample-bar').last()).toContainText('shown read-only')
+  await expect(page.locator('.visit')).toContainText('shown read-only')
   await expect(page.getByRole('button', { name: 'Start with a copy' })).toHaveCount(0)
   expect(problems).toEqual([])
 })
