@@ -161,7 +161,7 @@ export function createApp({ config, pool, auth, hub }: Deps) {
     return streamSSE(c, async stream => {
       const ended = Promise.withResolvers<void>()
       stream.onAbort(ended.resolve)
-      const leave = hub.add(m.family_id, { send: () => { stream.writeSSE({ event: 'changed', data: '' }) }, close: ended.resolve })
+      const leave = hub.add(m.family_id, { userId: c.get('userId'), send: () => { stream.writeSSE({ event: 'changed', data: '' }) }, close: ended.resolve })
       // A line now and then shows proxies that the connection is in use.
       stream.write(': \n\n')
       const beat = setInterval(() => { stream.write(': \n\n') }, 25_000)

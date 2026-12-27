@@ -54,9 +54,9 @@ export async function testApp(env: NodeJS.ProcessEnv = {}, send?: SendCode): Pro
   const pool = createPool(config.databaseUrl)
   pool.options.max = 5
   const codes = new Map<string, string>()
-  const auth = createAuth(config, pool, send ?? (async (to, code) => { codes.set(to, code) }))
-  await migrate(pool, () => migrateAuth(auth))
   const hub = createHub()
+  const auth = createAuth(config, pool, send ?? (async (to, code) => { codes.set(to, code) }), hub)
+  await migrate(pool, () => migrateAuth(auth))
   const app = createApp({ config, pool, auth, hub })
   return { app, pool, hub, codes, close: () => pool.end() }
 }

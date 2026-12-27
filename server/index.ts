@@ -9,9 +9,9 @@ import { createSender } from './mail.ts'
 try {
   const config = readConfig(process.env)
   const pool = createPool(config.databaseUrl)
-  const auth = createAuth(config, pool, createSender(config))
-  await migrate(pool, () => migrateAuth(auth))
   const hub = createHub()
+  const auth = createAuth(config, pool, createSender(config), hub)
+  await migrate(pool, () => migrateAuth(auth))
   const app = createApp({ config, pool, auth, hub })
   const server = serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, () => console.log(`Family Roadmap is at ${config.baseUrl}`))
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {

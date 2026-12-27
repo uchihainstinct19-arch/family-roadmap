@@ -15,7 +15,7 @@ export function PeopleFields() {
   const family = useFamily()
   const me = family.role, partner = otherRole(me), joined = family.members[partner]
   const field = (role: Role, name: string, key: 'myName' | 'partnerName') => (
-    <SavedField label={roleLabel(role, t)} value={name} maxLength={30} refused={t('Type a name.', 'Isi sebuah nama.')}
+    <SavedField name={key} label={roleLabel(role, t)} value={name} maxLength={30} refused={t('Type a name.', 'Isi sebuah nama.')}
       placeholder={role === me ? t('Your name', 'Nama Anda') : t('Your partner’s name', 'Nama pasangan Anda')}
       save={v => change('/family', 'PATCH', { [key]: v })} />
   )

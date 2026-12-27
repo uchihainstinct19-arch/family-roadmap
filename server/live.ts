@@ -4,7 +4,7 @@
  * for example with Postgres LISTEN and NOTIFY inside changed().
  */
 export function createHub() {
-  type Listener = { send(): void; close(): void }
+  type Listener = { userId?: string; send(): void; close(): void }
   const families = new Map<string, Set<Listener>>()
   return {
     /** Gives back a function that stops listening. */
@@ -16,8 +16,9 @@ export function createHub() {
         if (!here.size && families.get(familyId) === here) families.delete(familyId)
       }
     },
-    changed(familyId: string): void {
-      for (const l of families.get(familyId) ?? []) l.send()
+    /** Tells everyone in the family, except someone who is just leaving it: their page has its own news coming. */
+    changed(familyId: string, leaving?: string): void {
+      for (const l of families.get(familyId) ?? []) if (!leaving || l.userId !== leaving) l.send()
     },
     /** Ends every connection, so that the server can stop. Browsers connect again by themselves. */
     closeAll(): void {

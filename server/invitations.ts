@@ -98,7 +98,7 @@ export const acceptInvitation = (pool: pg.Pool, token: string, userId: string, i
     if (soloFamily) await c.query('delete from family where id = $1', [soloFamily])
     await c.query('insert into family_member (family_id, user_id, role, name) values ($1, $2, $3, $4)', [familyId, userId, input.role, input.name])
     await c.query(`update family set pending_partner_name = '' where id = $1`, [familyId])
-    await notify(c, familyId, 'joined', { name: input.name, missions: missions ?? 0, values }, userId)
+    await notify(c, familyId, 'joined', { name: input.name, missions: missions ?? 0, values }, { except: userId })
     return { familyId, closedFamily: soloFamily, missions: missions ?? 0, values }
   })
 

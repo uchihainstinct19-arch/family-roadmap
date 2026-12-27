@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, family, joinFamily, otherBrowser, startFamily, test } from './fixtures.ts'
+import { call, expect, family, joinFamily, otherBrowser, startFamily, test } from './fixtures.ts'
 
 const description = (page: Page) => page.getByLabel('Description')
 
@@ -104,4 +104,56 @@ test('a hidden page lets go of its connection and catches up when shown', async 
   await expect(description(page)).toHaveValue('While you slept')
   expect(await connections()).toBe(1)
   await ben.context.close()
+})
+
+test('text that could not be saved is not lost by going to another step', async ({ page, context, server }) => {
+  await startFamily(page, server)
+  await call(page, server, 'POST', '/family/values', { name: 'Faith' })
+  await page.goto('/family')
+  await expect(description(page)).toBeVisible()
+  await context.setOffline(true)
+  await description(page).fill('Written on the train')
+  await expect(page.getByText('Not saved yet. Trying again.')).toBeVisible()
+  await page.locator('main').getByRole('link', { name: 'Continue', exact: true }).click()
+  await expect(page).toHaveURL(/\/vision$/)
+  await page.locator('main').getByRole('link', { name: 'Back to family setup' }).click()
+  await expect(description(page)).toHaveValue('Written on the train')
+  await expect(page.getByText('Not saved yet. Trying again.')).toBeVisible()
+  await page.locator('main').getByRole('link', { name: 'Continue', exact: true }).click()
+  await context.setOffline(false)
+  await expect.poll(async () => (await family(page, server)).description, { timeout: 8_000 }).toBe('Written on the train')
+  await page.locator('main').getByRole('link', { name: 'Back to family setup' }).click()
+  await expect(description(page)).toHaveValue('Written on the train')
+})
+
+test('a value’s note that could not be saved is not lost by selecting another value', async ({ page, context, server }) => {
+  await startFamily(page, server)
+  for (const name of ['Faith', 'Love']) await call(page, server, 'POST', '/family/values', { name })
+  await page.goto('/family')
+  const chip = (name: string) => page.locator('button.vchip').filter({ hasText: name })
+  const why = page.getByRole('textbox', { name: 'Why this matters to us' })
+  await chip('Faith').click()
+  await context.setOffline(true)
+  await why.fill('Because')
+  await expect(page.getByText('Not saved yet. Trying again.')).toBeVisible()
+  await chip('Love').click()
+  await expect(why).toHaveValue('')
+  await context.setOffline(false)
+  await expect.poll(async () => Object.values((await family(page, server)).notes), { timeout: 8_000 }).toEqual(['Because'])
+})
+
+test('closing the page asks first while something could not be saved', async ({ page, server }) => {
+  await startFamily(page, server)
+  await page.goto('/family')
+  // The browser still thinks it is online, as when the server restarts.
+  await page.route('**/api/family', r => r.abort())
+  await description(page).click()
+  await description(page).pressSequentially('Half a sentence')
+  await expect(page.getByText('Not saved yet. Trying again.')).toBeVisible()
+  const asked = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  expect((await asked).type()).toBe('beforeunload')
+  await (await asked).dismiss()
+  await page.unroute('**/api/family')
+  await expect.poll(async () => (await family(page, server)).description, { timeout: 8_000 }).toBe('Half a sentence')
 })

@@ -3,7 +3,7 @@ import '@fontsource/cormorant-garamond/500.css'
 import '@fontsource/cormorant-garamond/600.css'
 import '@fontsource/cormorant-garamond/500-italic.css'
 import './styles.css'
-import { StrictMode, useEffect, type ReactNode } from 'react'
+import { Fragment, StrictMode, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { Header } from './components/Header.tsx'
@@ -26,7 +26,9 @@ import { Vision } from './pages/Vision.tsx'
 
 /** Pages of one's own family. Everyone else goes to the gallery. */
 function Member({ children }: { children: ReactNode }) {
-  return useMe().me?.family ? children : <Navigate to="/gallery" replace />
+  const family = useMe().me?.family
+  // Another family starts every page again, so nothing typed for the one before stays in a field.
+  return family ? <Fragment key={family.id}>{children}</Fragment> : <Navigate to="/gallery" replace />
 }
 
 function App() {

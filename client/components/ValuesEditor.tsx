@@ -117,7 +117,7 @@ function ValueEditor({ value, neighbours, note, saveNote, move, remove }: {
   return (
     <div className="vsel" role="group" aria-label={name}>
       <span className="vchip sel" aria-hidden="true">{name}</span>
-      <SavedField label={t('Why this matters to us', 'Mengapa ini penting bagi kami')} value={note} save={saveNote} maxLength={240} placeholder={t('One short sentence', 'Satu kalimat singkat')} />
+      <SavedField name={`value ${value.id}`} label={t('Why this matters to us', 'Mengapa ini penting bagi kami')} value={note} save={saveNote} maxLength={240} placeholder={t('One short sentence', 'Satu kalimat singkat')} />
       <div className="vsel-move">
         <span className="cap">{t('Move to', 'Pindahkan ke')}</span>
         {places.map(p => <button key={p.q ?? 'none'} className={`tag ${value.quadrant === p.q ? 'on' : ''}`} aria-pressed={value.quadrant === p.q} onClick={() => move(value.id, p.q, null)}>{p.name}</button>)}

@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test'
 import { seedFamily } from '../server/seed.ts'
-import { expect, noSidewaysScroll, signInAs, test, watch, type Server } from './fixtures.ts'
+import { expect, joinFamily, noSidewaysScroll, otherBrowser, signInAs, startFamily, test, watch, type Server } from './fixtures.ts'
 
 const dialog = (page: Page) => page.getByRole('dialog')
 const startButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /start yours/i })
@@ -281,4 +281,38 @@ test('the warning stays when there is no login to attach', async ({ page }) => {
   await register(page)
   await expect(reminder(page)).toContainText('Only this browser can open your family')
   await expect(reminder(page).getByRole('link')).toHaveCount(0)
+})
+
+test('keeping the roadmap with a login that has an older family says what happened to both', async ({ page, browser, server }) => {
+  const old = await otherBrowser(browser, server), ben = await otherBrowser(browser, server)
+  await startFamily(old.page, server, 'Benny', 'husband')
+  await old.page.goto('/family')
+  await enterEmail(old.page, server, 'ben@example.com')
+  await expect(old.page.getByText('You are signed in as')).toBeVisible()
+  await startFamily(page, server)
+  await joinFamily(ben.page, page, server)
+  await Promise.all([page.goto('/family'), ben.page.goto('/family')])
+  await expect(page.getByText('Both partners are in the family workspace.')).toBeVisible()
+
+  await enterEmail(ben.page, server, 'ben@example.com')
+  await expect(ben.page.locator('.toast')).toHaveText('That login already had a family, so you are there now. The new one stays with Ana.')
+  await expect(ben.page.getByRole('textbox', { name: 'Husband' })).toHaveValue('Benny')
+  await expect(page.getByRole('button', { name: 'Create a share link' })).toBeVisible()
+  await page.getByRole('banner').getByRole('button', { name: /^Notifications/ }).click()
+  await expect(page.getByRole('banner')).toContainText('Ben left this family, because their login already had another one. It is hidden from the gallery until you show it again.')
+  await Promise.all([old.context.close(), ben.context.close()])
+})
+
+test('a partner’s login is refused with a reason', async ({ page, browser, server }) => {
+  const ben = await otherBrowser(browser, server)
+  await startFamily(page, server)
+  await joinFamily(ben.page, page, server)
+  await page.goto('/family')
+  await enterEmail(page, server, 'us@example.com')
+  await expect(page.getByText('You are signed in as')).toBeVisible()
+  await ben.page.goto('/family')
+  await enterEmail(ben.page, server, 'us@example.com')
+  await expect(ben.page.locator('#keep').getByRole('alert')).toHaveText('That login belongs to your partner. Use one of your own.')
+  await expect(ben.page.getByRole('textbox', { name: 'Husband' })).toHaveValue('Ben')
+  await ben.context.close()
 })

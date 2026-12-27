@@ -85,3 +85,15 @@ test('people without a family cannot reach family routes', async () => {
   assert.equal((await c.patch('/api/family', { description: 'x' })).status, 404)
   assert.equal((await c.post('/api/family/swap-role')).status, 404)
 })
+
+test('agreement and notes follow the person to their other role', async () => {
+  const ana = await newFamily()
+  await ana.post('/api/family/values', { name: 'Faith' })
+  await ana.patch('/api/family/vision', { statement: 'Our words' })
+  await ana.post('/api/family/vision/agreement', { agreed: true, statement: 'Our words' })
+  await ana.post('/api/family/vision/notes', { text: 'From Ana' })
+  await ana.post('/api/family/swap-role')
+  const { visionDraft } = (await ana.me()).family
+  assert.deepEqual(visionDraft.agreed, { wife: false, husband: true })
+  assert.equal(visionDraft.discussion[0].by, 'husband')
+})

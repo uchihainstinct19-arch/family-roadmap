@@ -1,97 +1,120 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiError } from './api.ts'
+import { useFamily } from './me.tsx'
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'failed' | 'refused'
 const PAUSE = 600, RETRY = 5_000
 
+type Field = {
+  key: string; text: string; state: SaveState; timer: number; run: Promise<void>
+  dirty: boolean; busy: boolean; focused: boolean; mounted: boolean
+  /** Whether the newest value could be read back. */
+  fresh: boolean
+  /** Whether the last try failed, so that closing the page would lose the text. */
+  stuck: boolean
+  save(text: string): Promise<boolean>
+  setDraft(text: string | null): void; setState(state: SaveState): void
+}
+/** Every field on the page, and those that left it with text that is not saved yet. They keep trying, and show it again when they return. */
+const fields = new Map<string, Field>()
+
+const tell = (f: Field, state: SaveState) => { f.state = state; f.setState(state) }
+/** Shows the shared value again, unless there is a reason to keep the draft. */
+const follow = (f: Field) => { if (!f.focused && !f.dirty && !f.busy && f.fresh) f.setDraft(null) }
+const forgetIfDone = (f: Field) => { if (!f.mounted && !f.dirty && !f.busy && fields.get(f.key) === f) fields.delete(f.key) }
+
+async function send(f: Field): Promise<void> {
+  f.dirty = false
+  f.busy = true
+  tell(f, 'saving')
+  try {
+    f.fresh = await f.save(f.text)
+    f.busy = f.stuck = false
+    if (f.dirty) return send(f)
+    tell(f, 'saved')
+    follow(f)
+  } catch (e) {
+    f.busy = false
+    if (f.dirty) return send(f)
+    f.stuck = !(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429)
+    tell(f, f.stuck ? 'failed' : 'refused')
+    if (f.stuck && fields.get(f.key) === f) {
+      f.dirty = true
+      f.timer = window.setTimeout(flush, RETRY, f)
+    }
+  }
+  forgetIfDone(f)
+}
+/** Sends what is waiting, and is done when nothing is on its way any more. */
+function flush(f: Field): Promise<void> {
+  clearTimeout(f.timer)
+  if (f.dirty && !f.busy) f.run = send(f)
+  return f.run
+}
+export const flushAll = () => Promise.all([...fields.values()].map(flush))
+
+/** Text for one family never ends up in another one that this browser opens later. */
+export function forgetOthers(familyId: string) {
+  for (const [key, f] of fields) {
+    if (key.startsWith(`${familyId}:`)) continue
+    clearTimeout(f.timer)
+    f.dirty = false
+    fields.delete(key)
+  }
+}
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll() })
+addEventListener('pagehide', flushAll)
+addEventListener('online', flushAll)
+addEventListener('beforeunload', e => {
+  // Otherwise the last change is still sent while the page closes.
+  if ([...fields.values()].some(f => (f.dirty || f.busy) && (f.stuck || !navigator.onLine))) e.preventDefault()
+})
+
 /**
  * A text that saves itself shortly after typing stops, on leaving the field and on leaving the page.
  * What someone is typing is never replaced: a value from elsewhere waits until they have left the field and it is saved.
- * `save` gives false when it worked but the newest value could not be read back.
+ * `name` tells the family's fields apart. `save` gives false when it worked but the newest value could not be read back.
  */
-export function useSaved(value: string, save: (text: string) => Promise<boolean>) {
+export function useSaved(name: string, value: string, save: (text: string) => Promise<boolean>) {
+  const key = `${useFamily().id}:${name}`
+  const [f] = useState<Field>(() => fields.get(key) ?? {
+    key, text: '', state: 'idle', timer: 0, run: Promise.resolve(), dirty: false, busy: false, focused: false, mounted: false, fresh: true, stuck: false,
+    save, setDraft() {}, setState() {},
+  })
   /** What the field shows instead of `value`, or null to follow it. */
-  const [draft, setDraft] = useState<string | null>(null)
-  const [state, setState] = useState<SaveState>('idle')
-  const now = useRef({ text: '', dirty: false, busy: false, focused: false, fresh: true, mounted: true, timer: 0, save, run: Promise.resolve() })
-  now.current.save = save
+  const [draft, setDraft] = useState(() => (f.dirty || f.busy ? f.text : null))
+  const [state, setState] = useState(f.state)
 
-  /** Shows the shared value again, unless there is a reason to keep the draft. */
-  const follow = useCallback(() => {
-    const n = now.current
-    if (!n.focused && !n.dirty && !n.busy && n.fresh) setDraft(null)
-  }, [])
-
-  const send = useCallback(async (): Promise<void> => {
-    const n = now.current
-    n.dirty = false
-    n.busy = true
-    setState('saving')
-    try {
-      n.fresh = await n.save(n.text)
-      n.busy = false
-      if (n.dirty) return send()
-      setState('saved')
-      follow()
-    } catch (e) {
-      n.busy = false
-      if (n.dirty) return send()
-      if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) { setState('refused'); return }
-      n.dirty = true
-      setState('failed')
-      if (n.mounted) n.timer = window.setTimeout(() => flushRef.current(), RETRY)
-    }
-  }, [follow])
-
-  /** Sends what is waiting, and is done when nothing is on its way any more. */
-  const flush = useCallback((): Promise<void> => {
-    const n = now.current
-    clearTimeout(n.timer)
-    if (n.dirty && !n.busy) n.run = send()
-    return n.run
-  }, [send])
-  const flushRef = useRef(flush)
-
-  useEffect(() => { now.current.fresh = true; follow() }, [value, follow])
+  useEffect(() => { f.save = save })
   useEffect(() => {
-    const n = now.current
-    n.mounted = true
-    const leaving = () => { if (document.hidden) flush() }
-    // Only when saving failed is there something to lose.
-    const ask = (e: BeforeUnloadEvent) => { if (n.dirty && !navigator.onLine) e.preventDefault() }
-    document.addEventListener('visibilitychange', leaving)
-    addEventListener('pagehide', flush)
-    addEventListener('online', flush)
-    addEventListener('beforeunload', ask)
+    fields.set(key, Object.assign(f, { mounted: true, setDraft, setState }))
     return () => {
-      n.mounted = false
-      document.removeEventListener('visibilitychange', leaving)
-      removeEventListener('pagehide', flush)
-      removeEventListener('online', flush)
-      removeEventListener('beforeunload', ask)
-      flush()
+      f.mounted = f.focused = false
+      flush(f)
+      forgetIfDone(f)
     }
-  }, [flush])
+  }, [f, key])
+  useEffect(() => { f.fresh = true; follow(f) }, [f, value])
 
   return {
-    text: draft ?? value, state, flush,
+    text: draft ?? value, state, flush: () => flush(f),
     onChange(text: string) {
-      const n = now.current
-      n.text = text
-      n.dirty = true
+      f.text = text
+      f.dirty = true
       setDraft(text)
-      setState('idle')
-      clearTimeout(n.timer)
-      n.timer = window.setTimeout(flush, PAUSE)
+      tell(f, 'idle')
+      clearTimeout(f.timer)
+      f.timer = window.setTimeout(flush, PAUSE, f)
     },
     onFocus() {
-      now.current.focused = true
+      f.focused = true
       setDraft(d => d ?? value)
     },
     onBlur() {
-      now.current.focused = false
-      if (now.current.dirty) flush()
-      else follow()
+      f.focused = false
+      if (f.dirty) flush(f)
+      else follow(f)
     },
   }
 }

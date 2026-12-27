@@ -119,3 +119,11 @@ test('notes carry the author’s current name', async () => {
   assert.equal(discussion.length, 2)
   for (const text of ['', ' ', 'x'.repeat(601)]) assert.deepEqual(await answer(await wife.post('/api/family/vision/notes', { text })), [400, { error: 'invalid', field: 'text' }])
 })
+
+test('pasted characters nobody can see are left out, and the wording can still be agreed to', async () => {
+  const pasted = 'With \u2068Ben\u2069 we\u000bgrow\u0000'
+  assert.deepEqual(await patch(wife, { statement: pasted }), [204, null])
+  assert.equal((await draft()).statement, 'With Ben we\ngrow')
+  assert.deepEqual(await agree(wife, pasted), [204, null])
+  assert.equal((await draft()).agreed.wife, true)
+})

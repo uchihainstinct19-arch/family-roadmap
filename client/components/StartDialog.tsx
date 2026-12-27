@@ -52,7 +52,9 @@ export function StartDialogProvider({ children }: { children: ReactNode }) {
     setParams({}, { replace: true })
     // The join page already knows who is here now, and goes on from there.
     if (login === 'done') { if (!pathname.startsWith('/join/')) arrive() }
-    else toast(reason === 'account_not_linked'
+    else toast(reason === 'partners_login'
+      ? t('That login belongs to your partner. Use one of your own.', 'Login itu milik pasangan Anda. Pakai login Anda sendiri.')
+      : reason === 'account_not_linked'
       ? t('This email already has a login here. Use the emailed code, or the login you used first.', 'Email ini sudah punya login di sini. Pakai kode lewat email, atau login yang pertama Anda pakai.')
       : t('That login did not work. Try again.', 'Login itu tidak berhasil. Coba lagi.'))
   }, [login])

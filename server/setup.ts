@@ -29,6 +29,9 @@ export const updateFamily = (pool: pg.Pool, m: Member, p: FamilyPatch): Promise<
 /** "I am the husband": the one person here takes the other role. */
 export const swapRole = (pool: pg.Pool, m: Member): Promise<'ok' | 'joined'> => tx(pool, async c => {
   if ((await lockFamily(c, m.familyId)).partnerJoined) return 'joined'
-  await c.query(`update family_member set role = case role when 'wife' then 'husband' else 'wife' end where user_id = $1`, [m.userId])
+  const { rows: [{ role }] } = await c.query(`update family_member set role = case role when 'wife' then 'husband' else 'wife' end where user_id = $1 returning role`, [m.userId])
+  // What they agreed to and wrote is still theirs, not the coming partner's.
+  await c.query('update family_vision set agreed_by_wife = agreed_by_husband, agreed_by_husband = agreed_by_wife where family_id = $1', [m.familyId])
+  await c.query('update note set author_role = $3 where family_id = $1 and author_id = $2', [m.familyId, m.userId, role])
   return 'ok'
 })

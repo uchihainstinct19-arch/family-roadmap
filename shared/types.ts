@@ -29,7 +29,7 @@ export type GalleryCard = Pick<PublicFamily, 'id' | 'example' | 'name' | 'member
   missionEnds: number[]; published: boolean
 }
 
-export type Notice = { id: string; type: 'joined' | 'declined'; params: Record<string, string | number>; at: string; read: boolean }
+export type Notice = { id: string; type: 'joined' | 'declined' | 'left' | 'moved'; params: Record<string, string | number>; at: string; read: boolean }
 export type Note = { id: string; by: Role; name: string; text: string; at: string }
 export type Invitation = { status: 'pending' | 'expired' | 'accepted' | 'declined' | 'revoked'; url: string | null; expiresAt: string }
 /** What one partner may see of their own family. Never sent to anyone else. */

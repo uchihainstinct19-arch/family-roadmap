@@ -3,6 +3,7 @@ import type { Me } from '../../server/account.ts'
 import type { Lang, MemberFamily } from '../../shared/types.ts'
 import { api } from './api.ts'
 import { useLang } from './lang.tsx'
+import { forgetOthers } from './save.ts'
 
 export type AppConfig = { showExamples: boolean; google: boolean; facebook: boolean; email: boolean }
 type MeValue = {
@@ -63,6 +64,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const familyId = me?.family?.id
   useEffect(() => {
     if (!familyId) return
+    forgetOthers(familyId)
     let source: EventSource | null = null, retry = 0
     const stop = () => { clearTimeout(retry); source?.close(); source = null }
     // Browsers allow few connections to one site, so only a page that can be seen holds one.

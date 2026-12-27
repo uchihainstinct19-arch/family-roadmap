@@ -42,6 +42,14 @@ export const toCard = (f: PublicFamily): GalleryCard => ({
 /** A notice in the reader's language. */
 export function noticeText(n: Pick<Notice, 'type' | 'params'>, t: T): string {
   if (n.type === 'declined') return t('Your invitation was declined. You can share a new link.', 'Undangan Anda ditolak. Anda bisa membagikan tautan baru.')
+  if (n.type === 'left') {
+    return t(`${n.params.name} left this family, because their login already had another one. It is hidden from the gallery until you show it again.`,
+      `${n.params.name} keluar dari keluarga ini, karena login-nya sudah punya keluarga lain. Keluarga ini disembunyikan dari galeri sampai Anda menampilkannya lagi.`)
+  }
+  if (n.type === 'moved') {
+    return t(`That login already had a family, so you are there now. The new one stays with ${n.params.name}.`,
+      `Login itu sudah punya keluarga, jadi Anda sekarang berada di sana. Keluarga yang baru tetap bersama ${n.params.name}.`)
+  }
   const { name } = n.params, missions = Number(n.params.missions), values = Number(n.params.values)
   if (!missions) return t(`${name} joined the family.`, `${name} bergabung dengan keluarga.`)
   const some = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`

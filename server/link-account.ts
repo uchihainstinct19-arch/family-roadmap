@@ -1,15 +1,27 @@
 import type pg from 'pg'
 import { tx } from './db.ts'
+import { notify } from './notices.ts'
 
-/** Moves everything a name-only account owns to the account the person just signed in with. */
-export async function linkAccount(pool: pg.Pool, from: string, to: string): Promise<void> {
-  if (from === to) return
-  await tx(pool, async c => {
-    await c.query('update "user" set language = coalesce(language, (select language from "user" where id = $1)) where id = $2', [from, to])
-    const { rowCount: settled } = await c.query('select 1 from family_member where user_id = $1', [to])
+/**
+ * Moves everything a name-only account owns to the account the person just signed in with.
+ * Gives the family they left a partner in, if any. When the login belongs to that partner, nothing changes.
+ */
+export async function linkAccount(pool: pg.Pool, from: string, to: string): Promise<{ left: string | null } | 'partners_login'> {
+  if (from === to) return { left: null }
+  return tx(pool, async c => {
+    const { rows: [settled] } = await c.query<{ family_id: string }>('select family_id from family_member where user_id = $1', [to])
     const { rows: [start] } = await c.query<{ family_id: string }>('select family_id from family_member where user_id = $1', [from])
+    if (settled && settled.family_id === start?.family_id) return 'partners_login'
+    await c.query('update "user" set language = coalesce(language, (select language from "user" where id = $1)) where id = $2', [from, to])
 
-    if (settled && start) await setAside(c, start.family_id, from, to)
+    let left: string | null = null
+    if (settled && start) {
+      const partner = await setAside(c, start.family_id, from, to)
+      if (partner) {
+        left = start.family_id
+        await notify(c, settled.family_id, 'moved', { name: partner }, { only: to })
+      }
+    }
     else await c.query('update family_member set user_id = $2 where user_id = $1', [from, to])
 
     await c.query('update mission set owner_user_id = $2 where owner_user_id = $1', [from, to])
@@ -17,22 +29,24 @@ export async function linkAccount(pool: pg.Pool, from: string, to: string): Prom
     await c.query('update family set created_by = $2 where created_by = $1', [from, to])
     await c.query('update notification set user_id = $2 where user_id = $1', [from, to])
     await c.query('update note set author_id = $2 where author_id = $1', [from, to])
+    return { left }
   })
 }
 
-/** The person already has a family. Their missions leave the new one, and it waits for them or stays with a partner. */
-async function setAside(c: pg.PoolClient, familyId: string, from: string, to: string): Promise<void> {
+/** The person already has a family. Their missions leave the new one, and it waits for them or stays with a partner, whose name this gives. */
+async function setAside(c: pg.PoolClient, familyId: string, from: string, to: string): Promise<string | null> {
   const { rows: [left] } = await c.query<{ role: 'wife' | 'husband'; name: string }>('delete from family_member where user_id = $1 returning role, name', [from])
   // Notes stay under the name they were written with; notices were about being in that family.
   await c.query('update note set author_name = $3 where family_id = $1 and author_id = $2', [familyId, from, left.name])
   await c.query('delete from notification where family_id = $1 and user_id = $2', [familyId, from])
   await c.query(`update invitation set status = 'revoked' where family_id = $1 and status = 'pending'`, [familyId])
-  const { rows: [partner] } = await c.query<{ user_id: string }>('select user_id from family_member where family_id = $1', [familyId])
+  const { rows: [partner] } = await c.query<{ user_id: string; name: string }>('select user_id, name from family_member where family_id = $1', [familyId])
   if (partner) {
     await c.query('update mission set owner_user_id = $3 where family_id = $1 and owner_user_id = $2 and shared', [familyId, from, partner.user_id])
     // Published versions hold the missions of the person who left, so the roadmap comes down.
     await c.query('delete from roadmap_version where family_id = $1', [familyId])
     await c.query('update family set listed_in_gallery = false where id = $1', [familyId])
+    await notify(c, familyId, 'left', { name: left.name })
     await c.query(`update family_vision set agreed_by_${left.role} = false where family_id = $1`, [familyId])
   } else {
     await c.query('update family set other_start_of = $2, listed_in_gallery = false where id = $1', [familyId, to])
@@ -52,4 +66,5 @@ async function setAside(c: pg.PoolClient, familyId: string, from: string, to: st
   await c.query(
     'update mission set family_id = null, submitted_at = null, planned = false, depends_on = null where owner_user_id = $1 and family_id = $2',
     [from, familyId])
+  return partner?.name ?? null
 }

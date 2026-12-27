@@ -5,11 +5,12 @@ import { anonymous, emailOTP } from 'better-auth/plugins'
 import type pg from 'pg'
 import type { Config } from './config.ts'
 import { linkAccount } from './link-account.ts'
+import type { Hub } from './live.ts'
 import type { SendCode } from './mail.ts'
 
 const DAY = 86_400
 
-export function createAuth(config: Config, pool: pg.Pool, sendCode: SendCode) {
+export function createAuth(config: Config, pool: pg.Pool, sendCode: SendCode, hub: Hub) {
   /** Requests whose email was not sent. Better Auth only logs that, and the person would wait for nothing. */
   const unsent = new WeakSet<object>()
   return betterAuth({
@@ -49,7 +50,20 @@ export function createAuth(config: Config, pool: pg.Pool, sendCode: SendCode) {
     },
     advanced: { ipAddress: { ipAddressHeaders: ['x-real-ip'] } },
     plugins: [
-      anonymous({ onLinkAccount: ({ anonymousUser, newUser }) => linkAccount(pool, anonymousUser.user.id, newUser.user.id) }),
+      anonymous({
+        async onLinkAccount({ anonymousUser, newUser, ctx }) {
+          const linked = await linkAccount(pool, anonymousUser.user.id, newUser.user.id)
+          if (linked !== 'partners_login') {
+            if (linked.left) hub.changed(linked.left, anonymousUser.user.id)
+            return
+          }
+          // The answer already carries a session for the partner's account. It must not reach this browser.
+          ;(ctx.context as { responseHeaders?: Headers }).responseHeaders?.delete('set-cookie')
+          await ctx.context.internalAdapter.deleteSession(newUser.session.token)
+          if (ctx.path?.startsWith('/callback')) throw ctx.redirect(`${config.baseUrl}/gallery?login=failed&error=partners_login`)
+          throw new APIError('CONFLICT', { code: 'PARTNERS_LOGIN', message: 'This login belongs to the partner' })
+        },
+      }),
       emailOTP({
         otpLength: 6,
         expiresIn: 600,

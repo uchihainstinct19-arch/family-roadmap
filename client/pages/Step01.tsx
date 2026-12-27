@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { familyName } from '../../shared/names.ts'
+import { familyName, noticeText } from '../../shared/names.ts'
 import { InviteBlock } from '../components/InviteBlock.tsx'
 import { PageHead } from '../components/PageHead.tsx'
 import { PeopleFields } from '../components/PeopleFields.tsx'
@@ -12,6 +12,7 @@ import { ValuesEditor } from '../components/ValuesEditor.tsx'
 import { authClient } from '../lib/auth.ts'
 import { useLang } from '../lib/lang.tsx'
 import { hasLogin, useFamily, useMe } from '../lib/me.tsx'
+import { flushAll } from '../lib/save.ts'
 
 export function Step01() {
   const family = useFamily()
@@ -37,9 +38,13 @@ export function Step01() {
   async function kept() {
     const me = await refresh().catch(() => null)
     if (me?.otherStart) navigate('/other-start')
-    else if (me) toast(t('Your roadmap is kept', 'Peta jalan Anda tersimpan'))
+    else if (me) {
+      const moved = me.family?.id !== family.id && me.notices.find(n => n.type === 'moved')
+      toast(moved ? noticeText(moved, t) : t('Your roadmap is kept', 'Peta jalan Anda tersimpan'))
+    }
   }
   async function signOut() {
+    await flushAll()
     const { error } = await authClient.signOut().catch(() => ({ error: true }))
     if (error) { toast(t('That did not work. Try again.', 'Tidak berhasil. Coba lagi.')); return }
     await refresh().catch(() => {})
@@ -62,15 +67,15 @@ export function Step01() {
         </div>
         <div className="col panel">
           <h2 className="sec">{t('Your family', 'Keluarga Anda')}</h2>
-          <SavedField label={t('Family name', 'Nama keluarga')} inputClass="big" maxLength={60} value={familyName(family.name, t)}
+          <SavedField name="name" label={t('Family name', 'Nama keluarga')} inputClass="big" maxLength={60} value={familyName(family.name, t)}
             placeholder={auto ? familyName(family.name, t) : undefined} save={name => save({ name })} />
           <p className="quiet hint">
             {auto ? t('Filled in from your names. Edit it whenever you like.', 'Terisi otomatis dari nama Anda. Bisa diubah kapan saja.')
               : t('Clear the field to fill it in from your names again.', 'Kosongkan untuk mengisi otomatis dari nama Anda lagi.')}
           </p>
-          <SavedField label={<>{t('Description', 'Deskripsi')} <em>{t('optional', 'opsional')}</em></>} rows={2} maxLength={240} value={family.description}
+          <SavedField name="description" label={<>{t('Description', 'Deskripsi')} <em>{t('optional', 'opsional')}</em></>} rows={2} maxLength={240} value={family.description}
             placeholder={t('A sentence about who you are today', 'Satu kalimat tentang keluarga Anda saat ini')} save={description => save({ description })} />
-          <SavedField label={t('Starting year', 'Tahun mulai')} className="short" value={String(family.startingYear)} year={{ min: 1950, max: 2100 }}
+          <SavedField name="startingYear" label={t('Starting year', 'Tahun mulai')} className="short" value={String(family.startingYear)} year={{ min: 1950, max: 2100 }}
             refused={t('Choose a year from 1950 to 2100.', 'Pilih tahun antara 1950 dan 2100.')} save={year => save({ startingYear: Number(year) })} />
           <label className="check"><input type="checkbox" checked={listed} onChange={e => show(e.target.checked)} /> {t('Show our roadmap in the family gallery', 'Tampilkan peta jalan kami di galeri keluarga')}</label>
           <p className="quiet">

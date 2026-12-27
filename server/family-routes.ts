@@ -108,9 +108,9 @@ export function familyRoutes({ pool, hub, limitUploads }: { pool: pg.Pool; hub: 
   })
 
   app.post('/vision/agreement', async c => {
-    const { agreed, statement } = await readBody(c.req)
+    const body = await readBody(c.req), { agreed } = body, statement = readText(body.statement, 600)
     if (typeof agreed !== 'boolean') return c.json(invalid('agreed'), 400)
-    if (typeof statement !== 'string') return c.json(invalid('statement'), 400)
+    if (statement === null) return c.json(invalid('statement'), 400)
     return reply(c, await agree(pool, c.get('member'), agreed, statement))
   })
 

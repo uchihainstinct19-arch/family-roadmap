@@ -317,5 +317,46 @@ test('leaving a partner clears the agreement and that family’s notices', async
   await other.signInWithCode('ana@example.com')
   const v = await one('select * from family_vision where family_id = $1', [familyId])
   assert.deepEqual([v.agreed_by_wife, v.agreed_by_husband], [false, true])
-  assert.deepEqual((await other.me()).notices, [])
+  assert.deepEqual((await other.me()).notices.map((n: any) => n.type), ['moved'])
+})
+
+/** Ana's family with Ben in it, who has no login yet. */
+async function couple() {
+  const ana = client(t), ben = client(t)
+  await ana.startFamily('Ana', 'wife')
+  await ben.anonymous()
+  const { id, invitation } = (await ana.me()).family
+  assert.equal((await ben.post(`/api/invitations/${invitation.url.split('/join/')[1]}/accept`, { name: 'Ben', role: 'husband' })).status, 200)
+  return { ana, ben, familyId: (await one('select id from family where public_id = $1', [id])).id as string }
+}
+
+test('a partner who signs in to an older family is not gone without a word', async () => {
+  const old = client(t)
+  await old.startFamily('Benny', 'husband')
+  await old.signInWithCode('ben@example.com')
+  const { ana, ben, familyId } = await couple()
+  let told = 0
+  t.hub.add(familyId, { send: () => { told++ }, close() {} })
+  const { rows: [{ user_id: userId }] } = await t.pool.query(`select user_id from family_member where family_id = $1 and role = 'husband'`, [familyId])
+  t.hub.add(familyId, { userId, send: () => assert.fail('the page of the one who leaves is told by its own login'), close() {} })
+  await ben.signInWithCode('ben@example.com')
+
+  const mine = await ben.me(), hers = await ana.me()
+  assert.equal(mine.name, 'Benny')
+  assert.deepEqual([mine.notices[0].type, mine.notices[0].params], ['moved', { name: 'Ana' }])
+  assert.equal(hers.family.members.husband, null)
+  assert.deepEqual([hers.notices[0].type, hers.notices[0].params], ['left', { name: 'Ben' }])
+  assert.equal(told, 1)
+})
+
+test('one login cannot be both partners', async () => {
+  const { ana, ben } = await couple()
+  await ana.signInWithCode('us@example.com')
+  const r = await ben.enterCode('us@example.com', await ben.requestCode('us@example.com'))
+  assert.equal(r.status, 409)
+  assert.equal((await r.json() as any).code, 'PARTNERS_LOGIN')
+  assert.equal((await ben.me()).name, 'Ben')
+  assert.equal((await ana.me()).family.members.husband.name, 'Ben')
+  await ben.signInWithCode('ben@example.com')
+  assert.equal((await ben.me()).family.members.wife.name, 'Ana')
 })

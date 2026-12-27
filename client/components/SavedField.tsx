@@ -15,6 +15,8 @@ export function SaveNote({ state, refused }: { state: SaveState; refused?: strin
 }
 
 type Props = {
+  /** Tells this field apart from the family's others. */
+  name: string
   label: ReactNode; value: string
   /** Gives false when it was saved but the newest value could not be read back. */
   save(text: string): Promise<boolean>
@@ -23,8 +25,8 @@ type Props = {
   refused?: string
   year?: { min: number; max: number }
 }
-export function SavedField({ label, value, save, maxLength, placeholder, rows, className = '', inputClass, refused, year }: Props) {
-  const f = useSaved(value, save)
+export function SavedField({ name, label, value, save, maxLength, placeholder, rows, className = '', inputClass, refused, year }: Props) {
+  const f = useSaved(name, value, save)
   const shared = {
     className: inputClass, value: f.text, maxLength, placeholder, autoComplete: 'off', onFocus: f.onFocus, onBlur: f.onBlur,
     onChange: (e: { target: { value: string } }) => f.onChange(e.target.value),
