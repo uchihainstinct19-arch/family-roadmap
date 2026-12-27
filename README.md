@@ -2,7 +2,7 @@
 
 A couple sorts their values, writes missions, plans them together, and follows everything on one timeline that ends at Heaven. In English and Bahasa Indonesia.
 
-Built so far (phase 1): the family gallery, every family's read-only map and timeline, registering with a name and a role, and logging in with an emailed code, Google or Facebook. The design is in `docs/superpowers/specs/`, the original brief in `docs/reference/`.
+Built so far (phases 1 and 2): the family gallery, every family's read-only map and timeline, registering with a name and a role, logging in with an emailed code, Google or Facebook, inviting a partner with a link that works once, sorting values together, writing the family vision, and seeing each other's changes at once. Missions, comparing and planning come next. The design is in `docs/superpowers/specs/`, the original brief in `docs/reference/`.
 
 ## Run it
 
@@ -34,7 +34,7 @@ Open <http://localhost:5300>. `node server/seed.ts` adds a complete family to lo
 
 | Command | What it does |
 |---|---|
-| `npm test` | Server and shared tests, against a separate `roadmap_test` database |
+| `npm test` | Server and shared tests, each file in a test database of its own |
 | `npm run e2e` | Browser tests at desktop, tablet and phone size; first time: `npx playwright install chromium` |
 | `npm run typecheck` | TypeScript |
 
@@ -63,6 +63,6 @@ Railway does not read `docker-compose.yml`. It builds the `Dockerfile`, and its 
 
    `MAIL_FROM` is a sender on a domain verified with Resend, like `Family Roadmap <hello@example.com>`. A login button appears only when its variables are set.
 
-Keep the service at **one replica**, as `railway.json` sets it.
+Keep the service at **one replica**, as `railway.json` sets it: changes reach the other partner's open page through the memory of that one server.
 
 `SHOW_EXAMPLES=false` removes the five invented families from the gallery.
