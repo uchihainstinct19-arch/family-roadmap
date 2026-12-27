@@ -60,9 +60,9 @@ export async function flushAll(): Promise<boolean> {
 }
 
 /** Text for one family never ends up in another one that this browser opens later. */
-export function forgetOthers(familyId: string) {
+export function forgetOthers(space: string) {
   for (const [key, f] of fields) {
-    if (key.startsWith(`${familyId}:`)) continue
+    if (key.startsWith(`${space}:`)) continue
     clearTimeout(f.timer)
     f.dirty = false
     fields.delete(key)

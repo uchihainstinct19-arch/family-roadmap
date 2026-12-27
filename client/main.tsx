@@ -20,25 +20,27 @@ import { Gallery } from './pages/Gallery.tsx'
 import { Home } from './pages/Home.tsx'
 import { Join } from './pages/Join.tsx'
 import { Missions } from './pages/Missions.tsx'
+import { MyMissions } from './pages/MyMissions.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 import { OtherStart } from './pages/OtherStart.tsx'
 import { Step01 } from './pages/Step01.tsx'
 import { Vision } from './pages/Vision.tsx'
 
-/** Pages of one's own family. Everyone else goes to the gallery. */
-function Member({ children }: { children: ReactNode }) {
-  const family = useMe().me?.family
+/** Pages of one's own family. Someone without one has their own missions instead, and a visitor goes to the gallery. */
+function Member({ children, alone = <Navigate to="/" replace /> }: { children: ReactNode; alone?: ReactNode }) {
+  const { me } = useMe()
+  if (!me) return <Navigate to="/gallery" replace />
   // Another family starts every page again, so nothing typed for the one before stays in a field.
-  return family ? <Fragment key={family.id}>{children}</Fragment> : <Navigate to="/gallery" replace />
+  return me.family ? <Fragment key={me.family.id}>{children}</Fragment> : alone
 }
 
 function App() {
   const { t } = useLang()
   const { me, loading, failed, refresh } = useMe()
   const { pathname } = useLocation()
-  const member = Boolean(me?.family)
+  const visitor = !me
   useEffect(() => { scrollTo(0, 0) }, [pathname])
-  useEffect(() => { document.body.classList.toggle('visitor', !member) }, [member])
+  useEffect(() => { document.body.classList.toggle('visitor', visitor) }, [visitor])
 
   return (
     <StartDialogProvider>
@@ -49,7 +51,7 @@ function App() {
         {failed && <LoadState state="failed" retry={() => { refresh().catch(() => {}) }} />}
         {!loading && !failed && (
           <Routes>
-            <Route path="/" element={<Member><Home /></Member>} />
+            <Route path="/" element={<Member alone={<MyMissions />}><Home /></Member>} />
             <Route path="/gallery" element={<Gallery />} />
             <Route path="/f/:id" element={<FamilyPage />} />
             <Route path="/join/:token" element={<Join />} />
@@ -61,7 +63,7 @@ function App() {
           </Routes>
         )}
       </main>
-      {!loading && !failed && (member ? <TabBar /> : !pathname.startsWith('/join/') && <StartCta />)}
+      {!loading && !failed && (!visitor ? <TabBar /> : !pathname.startsWith('/join/') && <StartCta />)}
     </StartDialogProvider>
   )
 }

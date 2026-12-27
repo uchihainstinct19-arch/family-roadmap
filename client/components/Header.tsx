@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router'
 import { familyName } from '../../shared/names.ts'
+import type { Me } from '../../server/account.ts'
 import type { T } from '../../shared/types.ts'
 import { roleLabel } from '../../shared/vocabulary.ts'
 import { useLang } from '../lib/lang.tsx'
@@ -18,6 +19,13 @@ export const memberPages = (t: T): { to: string; label: string; icon: IconName; 
   { to: '/gallery', label: t('Gallery', 'Galeri'), icon: 'album' },
 ]
 
+/** The menu of someone who writes missions without a family. */
+const ownPages = (t: T): ReturnType<typeof memberPages> => [
+  { to: '/', label: t('My missions', 'Misi saya'), icon: 'flag' },
+  { to: '/gallery', label: t('Gallery', 'Galeri'), icon: 'album' },
+]
+export const pagesFor = (me: Me | null, t: T) => (me?.family ? memberPages(t) : me ? ownPages(t) : ownPages(t).slice(1))
+
 /** The first telling word of the family name: "Santoso" from "The Santoso Family". */
 const shortName = (name: string) => name.split(/\s+/).find(w => w && !/^(the|family|keluarga|fam)$/i.test(w))?.slice(0, 14)
 
@@ -26,11 +34,11 @@ export function Header() {
   const { me, loading, failed, chooseLanguage } = useMe()
   const start = useStartDialog()
   const family = me?.family
-  const pages = family ? memberPages(t) : memberPages(t).filter(p => p.to === '/gallery')
+  const pages = pagesFor(me, t)
 
   return (
     <header className="top">
-      <Link className="brand" to={family ? '/' : '/gallery'}>
+      <Link className="brand" to={me ? '/' : '/gallery'}>
         <span className="logo" aria-hidden="true"><i /></span>
         <span className="brand-t">
           <b>{(family && shortName(familyName(family.name, t))) || t('Family Roadmap', 'Peta Keluarga')}</b>

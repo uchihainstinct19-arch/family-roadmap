@@ -2,11 +2,14 @@ export class ApiError extends Error {
   status: number
   code: string
   field?: string
-  constructor(status: number, code: string, field?: string) {
+  /** What the answer is about, when that is one thing among several. */
+  id?: string
+  constructor(status: number, code: string, field?: string, id?: string) {
     super(`${status} ${code}`)
     this.status = status
     this.code = code
     this.field = field
+    this.id = id
   }
 }
 
@@ -21,6 +24,6 @@ export async function api<R = void>(path: string, method = 'GET', body?: unknown
     keepalive: method !== 'GET' && !file,
   }).catch(() => { throw new ApiError(0, 'offline') })
   const data = r.status === 204 ? undefined : await r.json().catch(() => null)
-  if (!r.ok) throw new ApiError(r.status, data?.error ?? 'unknown', data?.field)
+  if (!r.ok) throw new ApiError(r.status, data?.error ?? 'unknown', data?.field, data?.id)
   return data as R
 }

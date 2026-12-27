@@ -36,7 +36,7 @@ export function OtherStart() {
       <div className="panel">
         <p className="fact">{familyName(other.name, t)}</p>
         {other.description && <p>{other.description}</p>}
-        <p className="quiet">{t('Removing it cannot be undone. Your missions stay with you either way.', 'Penghapusan tidak bisa dibatalkan. Misi Anda tetap milik Anda.')}</p>
+        <p className="quiet">{t('Removing it cannot be undone. Your missions stay with you either way.', 'Penghapusan tidak bisa dibatalkan. Misi Anda tetap milik Anda.')}{me.own.missions.length > 0 && <> <Link className="link" to="/missions">{t('See the missions from it', 'Lihat misi dari sana')}</Link></>}</p>
         <p className="btnrow">
           <button className="btn ghost" disabled={busy} onClick={remove}>{t('Remove it', 'Hapus')}</button>
           <Link className="btn" role="button" to="/">{t('Keep it for now', 'Simpan dulu')}</Link>

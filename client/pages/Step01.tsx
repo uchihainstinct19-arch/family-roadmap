@@ -1,29 +1,24 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
-import { familyName, noticeText } from '../../shared/names.ts'
+import { Link } from 'react-router'
+import { familyName } from '../../shared/names.ts'
 import { InviteBlock } from '../components/InviteBlock.tsx'
+import { KeepPanel } from '../components/KeepPanel.tsx'
 import { PageHead } from '../components/PageHead.tsx'
 import { PeopleFields } from '../components/PeopleFields.tsx'
 import { SavedField } from '../components/SavedField.tsx'
-import { SignInOptions } from '../components/SignInOptions.tsx'
 import { StepStrip } from '../components/StepStrip.tsx'
 import { useToast } from '../components/Toast.tsx'
 import { ValuesEditor } from '../components/ValuesEditor.tsx'
-import { authClient } from '../lib/auth.ts'
 import { useLang } from '../lib/lang.tsx'
-import { hasLogin, useFamily, useMe } from '../lib/me.tsx'
-import { flushAll } from '../lib/save.ts'
+import { useFamily, useMe } from '../lib/me.tsx'
 
 export function Step01() {
   const family = useFamily()
   const { t } = useLang()
-  const { me, config, refresh, change } = useMe()
+  const { change } = useMe()
   const toast = useToast()
-  const navigate = useNavigate()
-  const { hash } = useLocation()
   const [listed, setListed] = useState(family.listed)
   useEffect(() => setListed(family.listed), [family.listed])
-  useEffect(() => { if (hash === '#keep') document.getElementById('keep')?.scrollIntoView() }, [hash])
 
   const save = (patch: object) => change('/family', 'PATCH', patch)
   async function show(next: boolean) {
@@ -35,22 +30,6 @@ export function Step01() {
       toast(t('That was not saved. Try again.', 'Belum tersimpan. Coba lagi.'))
     }
   }
-  async function kept() {
-    const me = await refresh().catch(() => null)
-    if (me?.otherStart) navigate('/other-start')
-    else if (me) {
-      const moved = me.family?.id !== family.id && me.notices.find(n => n.type === 'moved')
-      toast(moved ? noticeText(moved, t) : t('Your roadmap is kept', 'Peta jalan Anda tersimpan'))
-    }
-  }
-  async function signOut() {
-    await flushAll()
-    const { error } = await authClient.signOut().catch(() => ({ error: true }))
-    if (error) { toast(t('That did not work. Try again.', 'Tidak berhasil. Coba lagi.')); return }
-    await refresh().catch(() => {})
-    navigate('/gallery')
-  }
-
   const auto = family.name.auto
   return <>
     <StepStrip current="family" />
@@ -82,19 +61,7 @@ export function Step01() {
             {t('The gallery shows the family name, first names, vision, values and published missions. Drafts, notes and discussions are never shown.', 'Galeri menampilkan nama keluarga, nama depan, visi, nilai, dan misi yang sudah terbit. Draf, catatan, dan diskusi tidak pernah ditampilkan.')}
           </p>
         </div>
-        {(me?.anonymous ? hasLogin(config) : true) && (
-          <div className="col panel" id="keep">
-            <h2 className="sec">{me?.anonymous ? t('Keep your roadmap', 'Simpan peta jalan Anda') : t('Your login', 'Login Anda')}</h2>
-            {me?.anonymous ? <>
-              <p>{t('Attach a login, and you can open your family from any browser. It is never shown to anyone.', 'Hubungkan login agar keluarga Anda bisa dibuka dari peramban mana pun. Login tidak pernah ditampilkan kepada siapa pun.')}</p>
-              <SignInOptions onDone={kept} />
-            </> : <>
-              <p>{me?.email ? <>{t('You are signed in as', 'Anda masuk sebagai')} <b>{me.email}</b></> : t('You are signed in.', 'Anda sudah masuk.')}</p>
-              <p className="btnrow"><button className="btn ghost sm" onClick={signOut}>{t('Sign out', 'Keluar')}</button></p>
-            </>}
-            {me?.otherStart && <p className="quiet">{t('Another family you started is set aside:', 'Keluarga lain yang Anda mulai disisihkan:')} <Link className="link" to="/other-start">{familyName(me.otherStart.name, t)}</Link></p>}
-          </div>
-        )}
+        <KeepPanel />
       </div>
       <ValuesEditor />
       <footer className="page-foot">

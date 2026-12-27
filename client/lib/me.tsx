@@ -65,10 +65,11 @@ export function MeProvider({ children }: { children: ReactNode }) {
   useEffect(() => { refresh().catch(() => {}) }, [refresh])
 
   const { me } = state
-  const familyId = me?.family?.id
+  /** Where changes come from: the family, or one's own list without one. */
+  const space = me ? me.family?.id ?? 'own' : null
   useEffect(() => {
-    if (!familyId) return
-    forgetOthers(familyId)
+    if (!space) return
+    forgetOthers(space)
     let source: EventSource | null = null, retry = 0
     const stop = () => { clearTimeout(retry); source?.close(); source = null }
     // Browsers allow few connections to one site, so only a page that can be seen holds one.
@@ -84,7 +85,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
     start()
     document.addEventListener('visibilitychange', start)
     return () => { document.removeEventListener('visibilitychange', start); stop() }
-  }, [familyId, sync])
+  }, [space, sync])
 
   useEffect(() => {
     // The first language an account sees becomes its remembered one.

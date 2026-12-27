@@ -7,6 +7,7 @@ import { api, ApiError } from '../lib/api.ts'
 import { authClient } from '../lib/auth.ts'
 import { useLang } from '../lib/lang.tsx'
 import { hasLogin, useMe } from '../lib/me.tsx'
+import { flushAll } from '../lib/save.ts'
 import { Avatar } from './Avatar.tsx'
 import { SignInOptions } from './SignInOptions.tsx'
 import { useToast } from './Toast.tsx'
@@ -38,9 +39,10 @@ export function StartDialogProvider({ children }: { children: ReactNode }) {
   async function arrive() {
     try {
       const me = await refresh()
-      if (!me?.family) { setOpen(true); return }
+      const wrote = me && me.own.missions.length + me.own.values.length > 0
+      if (!me?.family && !wrote) { setOpen(true); return }
       setOpen(false)
-      navigate(me.otherStart ? '/other-start' : '/')
+      navigate(me.family && me.otherStart ? '/other-start' : '/')
     } catch {
       // Signed in, but nothing more is known yet. Home offers to try again.
       setOpen(false)
@@ -85,6 +87,29 @@ function StartDialog({ copy, forgetCopy, onClose }: { copy: Source | null; forge
   const [error, setError] = useState<'name' | 'busy' | 'gone' | 'failed' | null>(null)
   useEffect(() => { if (!dialog.current!.open) dialog.current!.showModal() }, [])
   const signedIn = me && !me.anonymous
+  const wrote = Boolean(me && me.own.missions.length + me.own.values.length)
+
+  /** Asked again rather than remembered: an earlier try, or another tab, may have signed in already. */
+  async function haveAccount() {
+    if (await api<Me | null>('/me')) return
+    const { error } = await authClient.signIn.anonymous()
+    if (error) throw error
+  }
+  const explain = (e: unknown) => ((e as { status?: number }).status === 429 ? 'busy' : 'failed')
+  async function onlyMissions() {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      await haveAccount()
+      await refresh().catch(() => {})
+      onClose()
+      navigate('/')
+    } catch (e) {
+      setError(explain(e))
+      setBusy(false)
+    }
+  }
 
   async function create(e: FormEvent) {
     e.preventDefault()
@@ -97,11 +122,9 @@ function StartDialog({ copy, forgetCopy, onClose }: { copy: Source | null; forge
     setBusy(true)
     setError(null)
     try {
-      // Asked again rather than remembered: an earlier try, or another tab, may have signed in already.
-      if (!await api<Me | null>('/me')) {
-        const { error } = await authClient.signIn.anonymous()
-        if (error) throw error
-      }
+      // What was just written has to arrive first, or it would stay behind.
+      if (!await flushAll()) throw new Error('not saved yet')
+      await haveAccount()
       await api('/families', 'POST', { name, role, ...(copy && { from: copy.id, language: lang }) })
       await refresh().catch(() => {}) // the family exists; the next page offers to try again
       onClose()
@@ -109,7 +132,7 @@ function StartDialog({ copy, forgetCopy, onClose }: { copy: Source | null; forge
     } catch (e) {
       const nameRefused = e instanceof ApiError && e.field === 'name', gone = e instanceof ApiError && e.code === 'source_gone'
       if (gone) forgetCopy()
-      setError(nameRefused ? 'name' : gone ? 'gone' : (e as { status?: number }).status === 429 ? 'busy' : 'failed')
+      setError(nameRefused ? 'name' : gone ? 'gone' : explain(e))
       setBusy(false)
       if (nameRefused) field.current!.focus()
     }
@@ -126,6 +149,7 @@ function StartDialog({ copy, forgetCopy, onClose }: { copy: Source | null; forge
       </> : <>
         <h2 id="start-title">{t('Start your family roadmap', 'Mulai peta jalan keluarga Anda')}</h2>
         {signedIn && <p>{t('There is no family on this login yet. Start one here.', 'Belum ada keluarga pada login ini. Mulai di sini.')}</p>}
+        {wrote && <p>{t('Your missions and values come along. The missions stay private until you submit them.', 'Misi dan nilai Anda ikut serta. Misinya tetap pribadi sampai Anda mengirimnya.')}</p>}
         {copy && <p>{copy.missions
           ? t(`You start with the values, vision and missions of ${copy.name}, and change them as you like. The missions become your private drafts.`, `Anda mulai dengan nilai, visi, dan misi ${copy.name}, lalu mengubahnya sesuka Anda. Misinya menjadi draf pribadi Anda.`)
           : t(`You start with the values and vision of ${copy.name}, and change them as you like.`, `Anda mulai dengan nilai dan visi ${copy.name}, lalu mengubahnya sesuka Anda.`)}</p>}
@@ -157,6 +181,7 @@ function StartDialog({ copy, forgetCopy, onClose }: { copy: Source | null; forge
             <button className="btn" disabled={busy}>{t('Create my family', 'Buat keluarga saya')}</button>
             <button type="button" className="link" onClick={() => dialog.current!.close()}>{t('Keep looking around', 'Lihat-lihat dulu')}</button>
           </p>
+          {!me && !copy && <p className="btnrow"><button type="button" className="link" disabled={busy} onClick={onlyMissions}>{t('Only my own missions for now', 'Hanya misi saya sendiri dahulu')}</button></p>}
           {hasLogin(config) && !signedIn && <p className="btnrow"><button type="button" className="link" onClick={() => setSigningIn(true)}>{t('I already have one', 'Saya sudah punya')}</button></p>}
         </form>
       </>}
