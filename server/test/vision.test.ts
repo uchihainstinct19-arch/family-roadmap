@@ -9,7 +9,7 @@ let wife: Client, husband: Client, publicId: string
 before(async () => { t = await testApp() })
 after(() => t.close())
 beforeEach(async () => {
-  await t.pool.query('truncate "user", family, verification cascade')
+  await t.pool.query('delete from family; delete from "user"; delete from verification')
   const seeded = await seedFamily(t.pool)
   publicId = seeded.publicId
   ;[wife, husband] = [await signInAs(t, seeded.userIds.wife), await signInAs(t, seeded.userIds.husband)]

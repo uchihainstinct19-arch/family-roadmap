@@ -7,7 +7,7 @@ import { client, signInAs, testApp, type TestApp } from './helpers.ts'
 let t: TestApp
 before(async () => { t = await testApp() })
 after(() => t?.close())
-beforeEach(() => t.pool.query('truncate "user", family, verification cascade'))
+beforeEach(() => t.pool.query('delete from family; delete from "user"; delete from verification'))
 
 type Gallery = { own: (GalleryCard & { listed: boolean }) | null; cards: GalleryCard[]; next: string | null }
 const gallery = async (c: ReturnType<typeof client>, cursor = '') => (await c.get(`/api/gallery${cursor && `?cursor=${cursor}`}`)).json() as Promise<Gallery>

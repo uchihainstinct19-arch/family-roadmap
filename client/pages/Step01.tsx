@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { familyName } from '../../shared/names.ts'
-import { roleLabel } from '../../shared/vocabulary.ts'
-import { Avatar } from '../components/Avatar.tsx'
+import { InviteBlock } from '../components/InviteBlock.tsx'
 import { PageHead } from '../components/PageHead.tsx'
+import { PeopleFields } from '../components/PeopleFields.tsx'
 import { SavedField } from '../components/SavedField.tsx'
 import { SignInOptions } from '../components/SignInOptions.tsx'
+import { StepStrip } from '../components/StepStrip.tsx'
 import { useToast } from '../components/Toast.tsx'
 import { authClient } from '../lib/auth.ts'
 import { useLang } from '../lib/lang.tsx'
@@ -22,10 +23,11 @@ export function Step01() {
   useEffect(() => setListed(family.listed), [family.listed])
   useEffect(() => { if (hash === '#keep') document.getElementById('keep')?.scrollIntoView() }, [hash])
 
+  const save = (patch: object) => change('/family', 'PATCH', patch)
   async function show(next: boolean) {
     setListed(next)
     try {
-      await change('/family', 'PATCH', { listed: next })
+      await save({ listed: next })
     } catch {
       setListed(!next)
       toast(t('That was not saved. Try again.', 'Belum tersimpan. Coba lagi.'))
@@ -43,7 +45,9 @@ export function Step01() {
     navigate('/gallery')
   }
 
-  return (
+  const auto = family.name.auto
+  return <>
+    <StepStrip current="family" />
     <section className="page">
       <PageHead number="01" title={t('Family setup', 'Keluarga')} kicker={t('People × values', 'Anggota × nilai')}>
         {t('Every journey starts with a shared vision. Begin with who you are, then what you value.', 'Setiap perjalanan dimulai dari visi bersama. Mulailah dari siapa Anda, lalu apa yang Anda junjung.')}
@@ -51,24 +55,22 @@ export function Step01() {
       <div className="cols">
         <div className="col panel">
           <h2 className="sec">{t('Who is in this family?', 'Siapa anggota keluarga ini?')}</h2>
-          <ul className="people">
-            {(['wife', 'husband'] as const).map(role => {
-              const m = family.members[role]
-              return (
-                <li key={role}>
-                  <Avatar role={role} size="md" pending={!m} label="" />
-                  <span><b>{m?.name ?? t('Not here yet', 'Belum bergabung')}</b><span className="quiet">{roleLabel(role, t)}</span></span>
-                </li>
-              )
-            })}
-          </ul>
+          <PeopleFields />
+          <h2 className="sec">{t('Invite your partner', 'Undang pasangan Anda')}</h2>
+          <InviteBlock />
         </div>
         <div className="col panel">
           <h2 className="sec">{t('Your family', 'Keluarga Anda')}</h2>
-          <div className="field"><span>{t('Family name', 'Nama keluarga')}</span><p className="fact">{familyName(family.name, t)}</p></div>
+          <SavedField label={t('Family name', 'Nama keluarga')} inputClass="big" maxLength={60} value={familyName(family.name, t)}
+            placeholder={auto ? familyName(family.name, t) : undefined} save={name => save({ name })} />
+          <p className="quiet hint">
+            {auto ? t('Filled in from your names. Edit it whenever you like.', 'Terisi otomatis dari nama Anda. Bisa diubah kapan saja.')
+              : t('Clear the field to fill it in from your names again.', 'Kosongkan untuk mengisi otomatis dari nama Anda lagi.')}
+          </p>
           <SavedField label={<>{t('Description', 'Deskripsi')} <em>{t('optional', 'opsional')}</em></>} rows={2} maxLength={240} value={family.description}
-            placeholder={t('A sentence about who you are today', 'Satu kalimat tentang keluarga Anda saat ini')} save={description => change('/family', 'PATCH', { description })} />
-          <div className="field"><span>{t('Starting year', 'Tahun mulai')}</span><p className="fact">{family.startingYear}</p></div>
+            placeholder={t('A sentence about who you are today', 'Satu kalimat tentang keluarga Anda saat ini')} save={description => save({ description })} />
+          <SavedField label={t('Starting year', 'Tahun mulai')} className="short" value={String(family.startingYear)} year={{ min: 1950, max: 2100 }}
+            refused={t('Choose a year from 1950 to 2100.', 'Pilih tahun antara 1950 dan 2100.')} save={year => save({ startingYear: Number(year) })} />
           <label className="check"><input type="checkbox" checked={listed} onChange={e => show(e.target.checked)} /> {t('Show our roadmap in the family gallery', 'Tampilkan peta jalan kami di galeri keluarga')}</label>
           <p className="quiet">
             {t('The gallery shows the family name, first names, vision, values and published missions. Drafts, notes and discussions are never shown.', 'Galeri menampilkan nama keluarga, nama depan, visi, nilai, dan misi yang sudah terbit. Draf, catatan, dan diskusi tidak pernah ditampilkan.')}
@@ -88,6 +90,11 @@ export function Step01() {
           </div>
         )}
       </div>
+      <footer className="page-foot">
+        {family.values.length
+          ? <Link className="btn" to="/vision">{t('Continue', 'Lanjut')}</Link>
+          : <><button className="btn" disabled>{t('Continue', 'Lanjut')}</button><span className="why">{t('Add a name and at least one value to continue.', 'Isi nama dan minimal satu nilai untuk melanjutkan.')}</span></>}
+      </footer>
     </section>
-  )
+  </>
 }

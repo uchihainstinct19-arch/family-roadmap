@@ -24,6 +24,8 @@ export const test = base.extend<{ fresh: void }, { server: Server }>({
     app.stderr.on('data', d => { log += d; process.stderr.write(d) })
     await expect.poll(async () => (await fetch(`${url}/health`).catch(() => null))?.status, { timeout: 15_000 }).toBe(200)
     const pool = createPool(database)
+    // Every worker has two pools on one local database, which allows 100 connections in all.
+    pool.options.max = 2
     await use({
       url, pool,
       /** The next code for this address that no test has read yet. */
@@ -41,7 +43,7 @@ export const test = base.extend<{ fresh: void }, { server: Server }>({
   baseURL: async ({ server }, use) => use(server.url),
   fresh: [async ({ server }, use) => {
     // The page of the test before may still have a request open, which can deadlock with this.
-    const empty = () => server.pool.query('truncate "user", family, verification cascade')
+    const empty = () => server.pool.query('delete from family; delete from "user"; delete from verification')
     await empty().catch(empty)
     await use()
   }, { auto: true }],

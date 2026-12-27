@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 import pg from 'pg'
 import { createApp } from '../app.ts'
 import { readConfig } from '../config.ts'
@@ -6,7 +7,12 @@ import { createPool, migrate } from '../db.ts'
 import { createHub, type Hub } from '../live.ts'
 import type { SendCode } from '../mail.ts'
 
-export const TEST_URL = process.env.TEST_DATABASE_URL ?? 'postgres://roadmap:roadmap@127.0.0.1:5435/roadmap_test'
+const SERVER = process.env.TEST_DATABASE_URL ?? 'postgres://roadmap:roadmap@127.0.0.1:5435/roadmap_test'
+
+/** Each test file has its own database, so that files can run side by side. */
+const own = new URL(SERVER)
+own.pathname = `/roadmap_${basename(process.argv[1] ?? '').split('.')[0]}_test`
+export const TEST_URL = own.href
 
 /** An empty test database. Refuses any database whose name does not end in _test. */
 export async function emptyDatabase(url = TEST_URL): Promise<string> {
@@ -18,6 +24,8 @@ export async function emptyDatabase(url = TEST_URL): Promise<string> {
   await a.connect()
   const found = await a.query('select 1 from pg_database where datname = $1', [name])
   if (!found.rowCount) await a.query(`create database ${pg.escapeIdentifier(name)}`)
+  // Nothing here is worth keeping, so tests need not wait for the disk.
+  await a.query(`alter database ${pg.escapeIdentifier(name)} set synchronous_commit = off`)
   await a.end()
   const c = new pg.Client({ connectionString: url })
   await c.connect()
@@ -44,6 +52,7 @@ export async function testApp(env: NodeJS.ProcessEnv = {}, send?: SendCode): Pro
     ...env,
   })
   const pool = createPool(config.databaseUrl)
+  pool.options.max = 5
   const codes = new Map<string, string>()
   const auth = createAuth(config, pool, send ?? (async (to, code) => { codes.set(to, code) }))
   await migrate(pool, () => migrateAuth(auth))

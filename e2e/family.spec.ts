@@ -52,6 +52,7 @@ test('leaving the field without a change takes the partner’s text', async ({ p
 test('typing survives a lost connection', async ({ page, context, server }) => {
   await startFamily(page, server)
   await page.goto('/family')
+  await expect(description(page)).toBeVisible()
   await context.setOffline(true)
   await description(page).fill('Written on the train')
   await expect(page.getByText('Not saved yet. Trying again.')).toBeVisible()

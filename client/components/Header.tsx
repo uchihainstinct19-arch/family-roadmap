@@ -8,10 +8,11 @@ import { Avatar } from './Avatar.tsx'
 import type { IconName } from './Icon.tsx'
 import { useStartDialog } from './StartDialog.tsx'
 
-/** The member menu. Later phases add Vision, Missions, Values and Settings. */
-export const memberPages = (t: T): { to: string; label: string; icon: IconName }[] => [
+/** The member menu. Later phases add Missions, Values and Settings. The phone's tab bar has no room for all of them. */
+export const memberPages = (t: T): { to: string; label: string; icon: IconName; wide?: boolean }[] => [
   { to: '/', label: t('Timeline', 'Linimasa'), icon: 'route' },
   { to: '/family', label: t('Family', 'Keluarga'), icon: 'users' },
+  { to: '/vision', label: t('Vision', 'Visi'), icon: 'eye', wide: true },
   { to: '/gallery', label: t('Gallery', 'Galeri'), icon: 'album' },
 ]
 

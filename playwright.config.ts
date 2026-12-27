@@ -8,7 +8,7 @@ export default defineConfig({
   timeout: 20_000,
   expect: { timeout: 4_000 },
   reporter: [['list']],
-  use: { locale: 'en-GB', trace: 'retain-on-failure', actionTimeout: 5_000 },
+  use: { locale: 'en-GB', trace: process.env.TRACE ? 'on' : 'off', screenshot: 'only-on-failure', actionTimeout: 5_000 },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
     { name: 'tablet', use: { viewport: { width: 820, height: 1180 }, hasTouch: true } },

@@ -5,7 +5,7 @@ import { client, testApp, type TestApp } from './helpers.ts'
 let t: TestApp
 before(async () => { t = await testApp() })
 after(() => t?.close())
-beforeEach(() => t.pool.query('truncate "user", family, verification cascade'))
+beforeEach(() => t.pool.query('delete from family; delete from "user"; delete from verification'))
 
 const one = async (sql: string, args: unknown[] = []) => (await t.pool.query(sql, args)).rows[0]
 const total = async (table: string) => Number((await one(`select count(*) from ${table}`)).count)

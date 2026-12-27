@@ -8,7 +8,7 @@ let ana: ReturnType<typeof client>
 before(async () => { t = await testApp() })
 after(() => t.close())
 beforeEach(async () => {
-  await t.pool.query('truncate "user", family, verification cascade')
+  await t.pool.query('delete from family; delete from "user"; delete from verification')
   ana = client(t)
   await ana.startFamily('Ana', 'wife')
 })

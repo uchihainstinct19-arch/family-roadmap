@@ -7,7 +7,7 @@ export function TabBar() {
   const { t } = useLang()
   return (
     <nav className="tabs" aria-label={t('Main, phone', 'Utama, ponsel')}>
-      {memberPages(t).map(p => (
+      {memberPages(t).filter(p => !p.wide).map(p => (
         <NavLink key={p.to} to={p.to} end className={({ isActive }) => (isActive ? 'on' : '')}>
           <Icon name={p.icon} size={22} /><span>{p.label}</span>
         </NavLink>

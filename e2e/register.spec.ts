@@ -14,7 +14,7 @@ async function register(page: Page, name = 'Ana') {
   await dialog(page).getByRole('button', { name: 'Create my family' }).click()
   await expect(page).toHaveURL(/\/family$/)
 }
-async function enterEmail(page: Page, server: Server, email: string, scope = page.locator('main')) {
+async function enterEmail(page: Page, server: Server, email: string, scope = page.locator('#keep')) {
   await scope.getByLabel('Email').fill(email)
   await scope.getByRole('button', { name: 'Send me a code' }).click()
   await scope.getByLabel('Six-digit code').fill(await server.code(email))
@@ -30,8 +30,8 @@ const families = async (server: Server) => (await server.pool.query('select publ
 test('register with a name and a role', async ({ page, browser, server }) => {
   const problems = watch(page, server.url)
   await register(page)
-  await expect(page.locator('main').getByText('The Ana Family')).toBeVisible()
-  await expect(page.locator('main').getByText('Wife', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Family name')).toHaveValue('The Ana Family')
+  await expect(page.locator('main').getByLabel('Wife')).toHaveValue('Ana')
   await expect(startButton(page)).toHaveCount(0)
   await expect(page.locator('.start-cta')).toHaveCount(0)
   const menu = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true })
@@ -107,7 +107,7 @@ test('keep your roadmap, then come back in a new browser', async ({ page, browse
 
 test('a wrong code can be tried again', async ({ page, server }) => {
   await register(page)
-  const main = page.locator('main')
+  const main = page.locator('#keep')
   await main.getByLabel('Email').fill('ana.wrong@example.com')
   await main.getByRole('button', { name: 'Send me a code' }).click()
   const code = await server.code('ana.wrong@example.com')
@@ -170,7 +170,7 @@ test('hide from the gallery', async ({ page, browser, server }) => {
 
 test('names are text', async ({ page }) => {
   await register(page, '<b>Ana</b>')
-  await expect(page.locator('main').getByText('The <b>Ana</b> Family')).toBeVisible()
+  await expect(page.getByLabel('Family name')).toHaveValue('The <b>Ana</b> Family')
 })
 
 test('only configured logins show', async ({ page }) => {
@@ -197,7 +197,7 @@ test('the whole flow in Indonesian', async ({ page }) => {
   await dialog(page).getByLabel('Nama Anda').fill('Ana')
   await expect(dialog(page).getByText('Keluarga Anda tampil di galeri. Anda bisa menyembunyikannya kapan saja.')).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Buat keluarga saya' }).click()
-  await expect(page.locator('main').getByText('Keluarga Ana')).toBeVisible()
+  await expect(page.getByLabel('Nama keluarga')).toHaveValue('Keluarga Ana')
   await noSidewaysScroll(page)
 })
 
@@ -222,7 +222,7 @@ test('a family created just before the connection dropped is found again', async
   await expect(dialog(page).getByRole('alert')).toBeVisible()
   await page.unroute('**/api/families')
   await dialog(page).getByRole('button', { name: 'Create my family' }).click()
-  await expect(page.locator('main').getByText('The Ana Family')).toBeVisible()
+  await expect(page.getByLabel('Family name')).toHaveValue('The Ana Family')
   expect(await families(server)).toHaveLength(1)
 })
 
