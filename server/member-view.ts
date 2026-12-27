@@ -1,5 +1,6 @@
 import type pg from 'pg'
-import type { MemberFamily, Role } from '../shared/types.ts'
+import { otherRole } from '../shared/names.ts'
+import type { MemberFamily } from '../shared/types.ts'
 import { publicView } from './families.ts'
 
 /** What one partner may see of their own family: everything public, and what only the two of them share. */
@@ -20,7 +21,7 @@ export async function memberView(pool: pg.Pool, userId: string, baseUrl: string)
     own(`select token, expires_at, case when status = 'pending' and expires_at <= now() then 'expired' else status end as status
          from invitation where family_id = $1 order by created_at desc limit 1`),
   ])
-  const partner: Role = m.role === 'wife' ? 'husband' : 'wife'
+  const partner = otherRole(m.role)
   const partnerName: string = f.members[partner] ? '' : m.pending_partner_name
   const known = new Set(f.values.map(v => v.id))
   return {

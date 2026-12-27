@@ -284,3 +284,38 @@ test('an oversized request is refused', async () => {
   assert.equal((await ana.post('/api/families', { name: 'Ana', role: 'wife', x: 'x'.repeat(200_000) })).status, 413)
   assert.equal((await ana.post('/api/auth/sign-in/anonymous', { x: 'x'.repeat(200_000) })).status, 413)
 })
+
+test('a family that was set aside cannot be joined', async () => {
+  const { other, familyId } = await secondStart()
+  const link = (await other.me()).family.invitation.url.split('/join/')[1]
+  await other.signInWithCode('ana@example.com')
+  assert.equal((await one('select status from invitation where family_id = $1', [familyId])).status, 'revoked')
+  const ben = client(t)
+  await ben.anonymous()
+  assert.equal((await ben.post(`/api/invitations/${link}/accept`, { name: 'Ben', role: 'husband' })).status, 409)
+})
+
+test('signing in keeps notices and notes', async () => {
+  const ana = client(t)
+  await ana.startFamily('Ana', 'wife')
+  await t.pool.query(`
+    insert into notification (user_id, family_id, type) select user_id, family_id, 'declined' from family_member;
+    insert into note (family_id, author_id, author_name, author_role, text) select family_id, user_id, 'x', role, 'Hello' from family_member`)
+  await ana.signInWithCode('ana@example.com')
+  await ana.patch('/api/family', { myName: 'Anna' })
+  const me = await ana.me()
+  assert.equal(me.notices.length, 1)
+  assert.deepEqual(me.family.visionDraft.discussion.map((n: any) => n.name), ['Anna'])
+})
+
+test('leaving a partner clears the agreement and that family’s notices', async () => {
+  const { other, familyId } = await secondStart()
+  await t.pool.query(`insert into notification (user_id, family_id, type) select user_id, family_id, 'declined' from family_member where family_id = $1`, [familyId])
+  await t.pool.query(`insert into "user" (id, name, email, "emailVerified") values ('ben', 'Ben', 'ben@example.com', true)`)
+  await t.pool.query(`insert into family_member (family_id, user_id, role, name) values ($1, 'ben', 'husband', 'Ben')`, [familyId])
+  await t.pool.query('insert into family_vision (family_id, statement, agreed_by_wife, agreed_by_husband) values ($1, \'Together\', true, true)', [familyId])
+  await other.signInWithCode('ana@example.com')
+  const v = await one('select * from family_vision where family_id = $1', [familyId])
+  assert.deepEqual([v.agreed_by_wife, v.agreed_by_husband], [false, true])
+  assert.deepEqual((await other.me()).notices, [])
+})

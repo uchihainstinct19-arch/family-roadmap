@@ -1,4 +1,4 @@
-import type { FamilyName, GalleryCard, PublicFamily, PublicValue, T } from './types.ts'
+import type { FamilyName, GalleryCard, PublicFamily, PublicValue, Role, T } from './types.ts'
 import { PRESET_VALUES, QUADRANTS } from './vocabulary.ts'
 import { endYear } from './years.ts'
 
@@ -12,6 +12,16 @@ export function valueName(v: Pick<PublicValue, 'presetKey' | 'name'>, t: T): str
   const p = PRESET_VALUES.find(x => x.key === v.presetKey)
   return p ? t(p.en, p.id) : v.name
 }
+
+/** The suggested value with this name, in either language. */
+export const presetNamed = (name: string) =>
+  PRESET_VALUES.find(p => [p.en, p.id].some(n => n.toLowerCase() === name.trim().toLowerCase()))
+
+/** Two values with the same key are the same value, whatever language they were written in. */
+export const valueKey = (v: Pick<PublicValue, 'presetKey' | 'name'>): string =>
+  v.presetKey ?? presetNamed(v.name)?.key ?? `own:${v.name.trim().toLowerCase()}`
+
+export const otherRole = (r: Role): Role => (r === 'wife' ? 'husband' : 'wife')
 
 /** Important and urgent first; values not placed yet last. */
 export const orderValues = (values: PublicValue[]) =>

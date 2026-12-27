@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type pg from 'pg'
 import { invalid, readBody, readName, readText, readYear } from './input.ts'
+import { createInvitation, revokeInvitation } from './invitations.ts'
 import { swapRole, updateFamily, type FamilyPatch, type Member } from './setup.ts'
 
 type Env = { Variables: { userId: string; member: Member } }
@@ -41,6 +42,14 @@ export function familyRoutes({ pool }: { pool: pg.Pool }) {
 
   app.post('/swap-role', async c =>
     await swapRole(pool, c.get('member')) === 'ok' ? c.body(null, 204) : c.json({ error: 'joined' }, 409))
+
+  app.post('/invitation', async c =>
+    await createInvitation(pool, c.get('member')) === 'ok' ? c.body(null, 204) : c.json({ error: 'joined' }, 409))
+
+  app.delete('/invitation', async c => {
+    await revokeInvitation(pool, c.get('member'))
+    return c.body(null, 204)
+  })
 
   return app
 }

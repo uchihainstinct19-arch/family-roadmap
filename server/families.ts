@@ -3,6 +3,7 @@ import type pg from 'pg'
 import { toCard } from '../shared/names.ts'
 import type { FamilyName, GalleryCard, PublicFamily, PublicMission, Role, Status } from '../shared/types.ts'
 import { tx } from './db.ts'
+import { newInvitation } from './invitations.ts'
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 export const newPublicId = () => Array.from({ length: 10 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')
@@ -18,6 +19,7 @@ export async function createFamily(pool: pg.Pool, userId: string, input: { name:
       const { rows: [f] } = await c.query(
         'insert into family (public_id, starting_year, created_by, created_name) values ($1, $2, $3, $4) returning id', [publicId, firstYear(), userId, input.name])
       await c.query('insert into family_member (family_id, user_id, role, name) values ($1, $2, $3, $4)', [f.id, userId, input.role, input.name])
+      await newInvitation(c, f.id)
       return { publicId }
     })
   } catch (e) {

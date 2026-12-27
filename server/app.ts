@@ -12,10 +12,13 @@ import type { Config } from './config.ts'
 import { createFamily, readFamily, readGallery, type Gallery } from './families.ts'
 import { familyRoutes } from './family-routes.ts'
 import { invalid, readBody, readName } from './input.ts'
+import { acceptInvitation, declineInvitation, readInvitation } from './invitations.ts'
+import { createLimiter } from './limit.ts'
 import { memberView } from './member-view.ts'
+import { markRead } from './notices.ts'
 
 export type Deps = { config: Config; pool: pg.Pool; auth: Auth }
-type Env = { Bindings: Partial<HttpBindings>; Variables: { userId: string | null } }
+type Env = { Bindings: Partial<HttpBindings>; Variables: { userId: string | null; address: string } }
 
 export function createApp({ config, pool, auth }: Deps) {
   const app = new Hono<Env>()
@@ -29,6 +32,7 @@ export function createApp({ config, pool, auth }: Deps) {
   // Real names are on these pages. Visitors may open them; search engines should not list them.
   const noindex = createMiddleware(async (c, next) => { await next(); c.header('X-Robots-Tag', 'noindex') })
   app.use('/f/*', noindex)
+  app.use('/join/*', noindex)
   app.use('/api/families/*', noindex)
   app.use('/api/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store') })
   app.use('/api/*', bodyLimit({ maxSize: 100 * 1024, onError: c => c.json({ error: 'too_large' }, 413) }))
@@ -42,10 +46,22 @@ export function createApp({ config, pool, auth }: Deps) {
     }
   })
 
+  // Limits count by address. Only Railway's own proxy may say what that address is.
+  app.use('/api/*', async (c, next) => {
+    c.set('address', (config.onRailway && c.req.header('x-real-ip')) || c.env?.incoming?.socket.remoteAddress || '127.0.0.1')
+    await next()
+  })
+  const limited = (max: number, minutes: number) => {
+    const allow = createLimiter(max, minutes * 60_000)
+    return createMiddleware<Env>(async (c, next) => {
+      if (config.rateLimit && !allow(c.get('address'))) return c.json({ error: 'too_many' }, 429)
+      await next()
+    })
+  }
+
   app.all('/api/auth/*', c => {
-    // Rate limits count by address. Only Railway's own proxy may say what that address is.
     const headers = new Headers(c.req.raw.headers)
-    if (!config.onRailway) headers.set('x-real-ip', c.env?.incoming?.socket.remoteAddress ?? '127.0.0.1')
+    headers.set('x-real-ip', c.get('address'))
     return auth.handler(new Request(c.req.raw, { headers }))
   })
 
@@ -84,6 +100,11 @@ export function createApp({ config, pool, auth }: Deps) {
     return c.body(null, 204)
   })
 
+  api.post('/me/notices/read', signedIn, async c => {
+    await markRead(pool, c.get('userId'))
+    return c.body(null, 204)
+  })
+
   api.post('/families', signedIn, async c => {
     const body = await readBody(c.req)
     const name = readName(body.name)
@@ -104,6 +125,26 @@ export function createApp({ config, pool, auth }: Deps) {
   api.get('/families/:id', async c => {
     const f = await readFamily(pool, c.req.param('id'), c.get('userId'))
     return f ? c.json(f) : c.json({ error: 'not_found' }, 404)
+  })
+
+  api.use('/invitations/*', limited(60, 1))
+  api.get('/invitations/:token', async c => {
+    const view = await readInvitation(pool, c.req.param('token'), c.get('userId'))
+    return view ? c.json(view) : c.json({ error: 'not_found' }, 404)
+  })
+  api.post('/invitations/:token/accept', signedIn, async c => {
+    const body = await readBody(c.req)
+    const name = readName(body.name)
+    if (!name) return c.json(invalid('name'), 400)
+    if (body.role !== 'wife' && body.role !== 'husband') return c.json(invalid('role'), 400)
+    const joined = await acceptInvitation(pool, c.req.param('token'), c.get('userId'), { name, role: body.role })
+    if (typeof joined === 'string') return c.json({ error: joined }, joined === 'not_found' ? 404 : 409)
+    return c.json({ missions: joined.missions, values: joined.values })
+  })
+  api.post('/invitations/:token/decline', async c => {
+    const declined = await declineInvitation(pool, c.req.param('token'), c.get('userId'))
+    if (typeof declined === 'string') return c.json({ error: declined }, declined === 'not_found' ? 404 : 409)
+    return c.body(null, 204)
   })
 
   api.use('/family/*', signedIn)
