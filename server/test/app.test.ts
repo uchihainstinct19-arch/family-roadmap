@@ -1,5 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { gunzipSync } from 'node:zlib'
 import { createHub } from '../live.ts'
 import { createPool } from '../db.ts'
 import { createApp } from '../app.ts'
@@ -60,4 +61,26 @@ test('the built files come from the CDN once there is one', async () => {
   const gone = await from(cdn, '/assets/index-gone.js')
   assert.deepEqual([gone.status, gone.headers.get('cache-control')], [404, 'no-store'])
   assert.equal((await from(cdn, '/health')).headers.get('access-control-allow-origin'), null)
+})
+
+test('scripts and styles travel compressed, fonts and family data as they are', async () => {
+  const get = (path: string, encoding = 'gzip, deflate, br') => t.app.request(path, { headers: { 'accept-encoding': encoding } })
+  const page = await (await get('/')).text(), css = page.match(/\/assets\/index-[^"]+\.css/)![0]
+  for (const path of [page.match(/\/assets\/index-[^"]+\.js/)![0], css]) {
+    const small = await get(path), plain = await get(path, 'identity')
+    assert.equal(small.headers.get('content-encoding'), 'gzip', path)
+    assert.equal(plain.headers.get('content-encoding'), null, path)
+    // Without this a shared cache could hand the compressed file to someone who cannot read it.
+    for (const r of [small, plain]) assert.match(r.headers.get('vary')!, /accept-encoding/i, path)
+    assert.match(small.headers.get('cache-control')!, /immutable/, path)
+    const sent = Buffer.from(await small.arrayBuffer()), whole = Buffer.from(await plain.arrayBuffer())
+    assert.ok(sent.length < whole.length / 2, `${path}: ${sent.length} of ${whole.length}`)
+    assert.ok(gunzipSync(sent).equals(whole), path)
+  }
+  const font = (await (await get(css, 'identity')).text()).match(/\/assets\/[^)"']+\.woff2/)![0]
+  for (const path of [font, '/api/gallery']) {
+    const r = await get(path)
+    assert.equal(r.status, 200, path)
+    assert.equal(r.headers.get('content-encoding'), null, path)
+  }
 })

@@ -3,6 +3,7 @@ import type { HttpBindings } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { compress } from 'hono/compress'
 import { createMiddleware } from 'hono/factory'
 import { secureHeaders } from 'hono/secure-headers'
 import { streamSSE } from 'hono/streaming'
@@ -217,7 +218,8 @@ export function createApp({ config, pool, auth, hub }: Deps) {
   api.all('*', c => c.json({ error: 'not_found' }, 404))
   app.route('/api', api)
 
-  app.use('/assets/*', serveStatic({
+  // Only these files: compressing answers with family data can give away what is in them.
+  app.use('/assets/*', compress(), serveStatic({
     root: './client/dist',
     onFound: (_path, c) => {
       c.header('Cache-Control', 'public, max-age=31536000, immutable')
