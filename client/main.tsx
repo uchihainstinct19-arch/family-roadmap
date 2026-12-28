@@ -3,7 +3,7 @@ import './styles/tokens.css'
 import './styles/desk.css'
 import './styles/journey.css'
 import './styles/pages.css'
-import { Fragment, StrictMode, useEffect, type ReactNode } from 'react'
+import { Fragment, lazy, StrictMode, Suspense, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { Desk } from './components/desk/Desk.tsx'
@@ -11,9 +11,11 @@ import { LoadState } from './components/LoadState.tsx'
 import { StartCta } from './components/StartCta.tsx'
 import { StartDialogProvider } from './components/StartDialog.tsx'
 import { ToastProvider } from './components/Toast.tsx'
+import { api } from './lib/api.ts'
 import { DeskProvider } from './lib/desk.tsx'
 import { LangProvider, useLang } from './lib/lang.tsx'
 import { MeProvider, useMe } from './lib/me.tsx'
+import { Faq } from './pages/Faq.tsx'
 import { FamilyPage } from './pages/FamilyPage.tsx'
 import { Gallery } from './pages/Gallery.tsx'
 import { Compare } from './pages/Compare.tsx'
@@ -31,6 +33,8 @@ import { Step01 } from './pages/Step01.tsx'
 import { Values } from './pages/Values.tsx'
 import { Vision } from './pages/Vision.tsx'
 
+const Admin = lazy(() => import('./pages/Admin.tsx'))
+
 /** Pages of one's own family. Someone without one has their own missions instead, and a visitor goes to the gallery. */
 function Member({ children, alone = <Navigate to="/" replace /> }: { children: ReactNode; alone?: ReactNode }) {
   const { me } = useMe()
@@ -47,6 +51,7 @@ function App() {
   useEffect(() => { scrollTo(0, 0) }, [pathname])
   useEffect(() => { document.body.classList.toggle('visitor', visitor) }, [visitor])
 
+  if (pathname === '/admin') return <Suspense><Admin /></Suspense>
   const page = (
     <main id="view" className="view enter canvas" tabIndex={-1} key={pathname}>
       {loading && <LoadState state="loading" />}
@@ -57,6 +62,7 @@ function App() {
           <Route path="/journey" element={<Member><JourneyPage /></Member>} />
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/f/:id" element={<FamilyPage />} />
+          <Route path="/faq" element={<Faq />} />
           <Route path="/join/:token" element={<Join />} />
           <Route path="/family" element={<Member><Step01 /></Member>} />
           <Route path="/vision" element={<Member><Vision /></Member>} />
@@ -81,6 +87,12 @@ function App() {
       </DeskProvider>
     </StartDialogProvider>
   )
+}
+
+/** Counts this visit. Only the host someone came from leaves the browser, never the whole link. */
+if (location.pathname !== '/admin') {
+  const from = URL.canParse(document.referrer) ? new URL(document.referrer).hostname : ''
+  api('/visit', 'POST', { from }).catch(() => {})
 }
 
 createRoot(document.getElementById('root')!).render(

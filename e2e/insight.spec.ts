@@ -1,0 +1,107 @@
+import type { Page } from '@playwright/test'
+import { addMission, call, expect, family, joinFamily, noSidewaysScroll, openMenu, otherBrowser, startFamily, test, watch } from './fixtures.ts'
+
+async function signInAsAdmin(page: Page) {
+  await page.goto('/admin')
+  await page.getByLabel('Email').fill('admin@example.com')
+  await page.getByLabel('Password').fill('browser-test-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Insight' })).toBeVisible()
+}
+
+test('visits, opens and copies show up on the insight page', async ({ page, browser, server }) => {
+  await page.goto('/gallery')
+  await page.goto('/f/example-santoso')
+  await expect.poll(async () => (await server.pool.query(`select 1 from insight where kind = 'open'`)).rowCount).toBe(1)
+  await call(page, server, 'POST', '/auth/sign-in/anonymous', {})
+  await call(page, server, 'POST', '/families', { name: 'Anastasia', role: 'wife', from: 'example-santoso' })
+  await server.pool.query(`insert into insight (day, kind, visitor, source) select (now() at time zone 'utc')::date - n % 20, 'visit', n::text, 'google.com' from generate_series(1, 60) n`)
+
+  const { page: admin, context } = await otherBrowser(browser, server, test.info().project.use)
+  const problems = watch(admin, server.url)
+  await signInAsAdmin(admin)
+  const block = (name: string) => admin.locator('section.panel').filter({ has: admin.getByRole('heading', { name, exact: true }) })
+  await expect(block('Where visitors came from').getByRole('row', { name: 'google.com 60' })).toBeVisible()
+  await expect(block('Where visitors came from').getByRole('row', { name: /^Direct or unknown 1$/ })).toBeVisible()
+  await expect(block('Opened most').getByRole('row', { name: 'The Santoso Family (example) 1' })).toBeVisible()
+  await expect(block('Copied most').getByRole('row', { name: 'The Santoso Family (example) 1' })).toBeVisible()
+  await expect(block('Recent activity')).toContainText('A family was started')
+  await expect(admin.locator('.trend')).toContainText('61 in 30 days')
+  await expect(admin.locator('main')).not.toContainText('Anastasia')
+  await noSidewaysScroll(admin)
+
+  await admin.getByRole('button', { name: '7 days' }).click()
+  await expect(admin.locator('.trend')).toContainText('in 7 days')
+  await admin.getByText('Show as a table').click()
+  await expect(admin.locator('.trend').getByRole('row')).toHaveCount(8)
+  // It stays open after a reload, and closes for good on signing out.
+  await admin.reload()
+  await expect(admin.getByRole('heading', { name: 'Insight' })).toBeVisible()
+  await admin.getByRole('button', { name: 'Sign out' }).click()
+  await expect(admin.getByLabel('Password')).toBeVisible()
+  // The only noise is the browser's own line about not being signed in yet.
+  expect(problems.filter(p => !/401/.test(p))).toEqual([])
+  await context.close()
+})
+
+test('a wrong password is refused, and nothing leads to the page', async ({ page }) => {
+  await page.goto('/gallery')
+  await expect(page.locator('a[href*="admin"]')).toHaveCount(0)
+  await page.goto('/admin')
+  await page.getByLabel('Email').fill('admin@example.com')
+  await page.getByLabel('Password').fill('wrong')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('alert')).toHaveText('That email or password is not right.')
+  await expect(page.getByRole('heading', { name: 'Insight' })).toHaveCount(0)
+})
+
+test('a visitor finds the answers', async ({ page, server }) => {
+  const problems = watch(page, server.url)
+  await page.goto('/gallery')
+  await page.getByRole('link', { name: 'How we treat it' }).click()
+  await expect(page.getByText('We never sell your data')).toBeVisible()
+  await page.getByText('Can I have my data deleted?').click()
+  await expect(page.getByText('Sign in first')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Delete my data' })).toHaveCount(0)
+  await noSidewaysScroll(page)
+  expect(problems).toEqual([])
+})
+
+test('someone deletes their data, and the partner keeps the family', async ({ page, browser, server }) => {
+  await startFamily(page, server)
+  const { page: ben, context } = await otherBrowser(browser, server, test.info().project.use)
+  await joinFamily(ben, page, server)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  const menu = await openMenu(page)
+  await menu.getByRole('button', { name: 'Your profile' }).click()
+  await page.getByRole('link', { name: 'Delete my data' }).click()
+  const button = page.getByRole('button', { name: 'Delete my data' })
+  await button.click()
+  const ask = page.getByRole('dialog', { name: 'Delete all your data?' })
+  await expect(ask).toContainText('Ben keeps the family')
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  expect((await family(page, server)).members.wife?.name).toBe('Ana')
+
+  await ben.goto('/family')
+  await button.click()
+  await ask.getByRole('button', { name: 'Delete for good' }).click()
+  await expect(page).toHaveURL(/\/gallery$/)
+  await expect(page.getByText('Your data is deleted')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Let’s start yours|Start yours/ }).first()).toBeVisible()
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => !['lang', 'theme', 'sidebar'].includes(k)))).toEqual([])
+  await expect.poll(async () => (await family(ben, server)).members.wife).toBeNull()
+  await expect(ben.getByText('Something went wrong')).toHaveCount(0)
+  await context.close()
+})
+
+test('a page that is open says so when nothing could be deleted', async ({ page, server }) => {
+  await startFamily(page, server)
+  await addMission(page, server, { title: 'Stay' }).catch(() => {})
+  await page.goto('/faq#delete')
+  await page.route('**/api/me', r => (r.request().method() === 'DELETE' ? r.abort() : r.continue()))
+  await page.getByRole('button', { name: 'Delete my data' }).click()
+  await page.getByRole('button', { name: 'Delete for good' }).click()
+  await expect(page.getByText('Nothing was deleted. Try again.')).toBeVisible()
+  expect((await family(page, server)).members.wife?.name).toBe('Ana')
+})

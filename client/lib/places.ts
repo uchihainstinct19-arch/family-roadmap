@@ -6,8 +6,8 @@ export type Place = { to: string; icon: IconName; name: string; locked?: boolean
 
 /** Every page of a member, in groups. A locked one can be opened, and says there what it waits for. */
 export function places(family: MemberFamily | null, t: T): { name: string; items: Place[] }[] {
-  const gallery: Place = { to: '/gallery', icon: 'album', name: t('Gallery', 'Galeri') }
-  if (!family) return [{ name: t('Overview', 'Ikhtisar'), items: [{ to: '/', icon: 'flag', name: t('My missions', 'Misi saya') }, gallery] }]
+  const gallery: Place = { to: '/gallery', icon: 'album', name: t('Gallery', 'Galeri') }, faq: Place = { to: '/faq', icon: 'ask', name: t('Questions', 'Tanya jawab') }
+  if (!family) return [{ name: t('Overview', 'Ikhtisar'), items: [{ to: '/', icon: 'flag', name: t('My missions', 'Misi saya') }, gallery, faq] }]
   const locked = new Set(stepStates(family).filter(s => s.state === 'locked').map(s => `/${s.id}`))
   const groups: { name: string; items: Place[] }[] = [
     { name: t('Overview', 'Ikhtisar'), items: [
@@ -21,7 +21,7 @@ export function places(family: MemberFamily | null, t: T): { name: string; items
       { to: '/compare', icon: 'compare', name: t('Comparison', 'Perbandingan') }, { to: '/review', icon: 'board', name: t('Priorities', 'Prioritas') },
       { to: '/plan', icon: 'calendar', name: t('Yearly plan', 'Rencana tahunan') },
     ] },
-    { name: t('Explore', 'Jelajah'), items: [gallery] },
+    { name: t('Explore', 'Jelajah'), items: [gallery, faq] },
   ]
   return groups.map(g => ({ ...g, items: g.items.map(p => ({ ...p, locked: locked.has(p.to) })) }))
 }

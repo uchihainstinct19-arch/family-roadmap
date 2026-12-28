@@ -2,6 +2,7 @@ import type pg from 'pg'
 import { exampleFamilies } from '../shared/examples.ts'
 import type { Lang, PublicFamily } from '../shared/types.ts'
 import { readFamily } from './families.ts'
+import { countCopy } from './insight.ts'
 
 /** The roadmap someone wants to start from: what they can see of it and no more. Null when it is not shown to them. */
 export async function readSource(pool: pg.Pool, from: unknown, userId: string, lang: Lang, showExamples: boolean): Promise<PublicFamily | null> {
@@ -12,6 +13,7 @@ export async function readSource(pool: pg.Pool, from: unknown, userId: string, l
 
 /** Fills a new family with another one's values, vision and missions. Years move along, and nothing is done or agreed to yet. */
 export async function copyInto(c: pg.PoolClient, family: { id: string; startingYear: number }, userId: string, source: PublicFamily): Promise<void> {
+  await countCopy(c, source.id)
   const shift = family.startingYear - source.startingYear
   const ids = new Map<string, string>()
   const real = (values: string[]) => values.flatMap(v => ids.get(v) ?? [])

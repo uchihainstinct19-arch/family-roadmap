@@ -71,6 +71,12 @@ Keep the service at **one replica**, as `railway.json` sets it: changes reach th
 
 `SHOW_EXAMPLES=false` removes the five invented families from the gallery.
 
+### See how the site is used
+
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters), redeploy and open `/admin`. Without both there is no such page. It shows unique visitors per day, where they came from, which families are opened and copied most, and recent activity, never who did it.
+
+Visitors are counted in the app's own database, without a cookie. Their address and browser are only used to make a hash with a random key, and that key is deleted the next day.
+
 ### Load the files from a CDN
 
 Optional. Scripts, styles and fonts come from the app itself until it is told about a CDN:

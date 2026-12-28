@@ -46,3 +46,11 @@ test('a CDN is an address of its own, without a path', () => {
   assert.equal(readConfig({ ...ok, CDN_URL: 'http://localhost:3399' }).cdnUrl, 'http://localhost:3399')
   for (const url of ['cdn.example', 'http://cdn.example', 'https://cdn.example/files', "https://cdn.example; script-src *"]) assert.throws(() => readConfig({ ...ok, CDN_URL: url }), /CDN_URL/, url)
 })
+
+test('the admin page needs both variables and a password that is hard to guess', () => {
+  assert.equal(readConfig({ ...ok, ADMIN_EMAIL: '', ADMIN_PASSWORD: '' }).admin, undefined)
+  assert.deepEqual(readConfig({ ...ok, ADMIN_EMAIL: ' Me@Example.com ', ADMIN_PASSWORD: 'twelve-chars' }).admin, { email: 'me@example.com', password: 'twelve-chars' })
+  assert.throws(() => readConfig({ ...ok, ADMIN_EMAIL: 'me@example.com' }), /ADMIN_PASSWORD/)
+  assert.throws(() => readConfig({ ...ok, ADMIN_PASSWORD: 'twelve-chars' }), /ADMIN_EMAIL/)
+  assert.throws(() => readConfig({ ...ok, ADMIN_EMAIL: 'me@example.com', ADMIN_PASSWORD: 'eleven-char' }), /12/)
+})

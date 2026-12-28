@@ -43,7 +43,7 @@ test('keep only my own missions, without a family', async ({ page, server }) => 
   await drawer(page).getByRole('button', { name: 'Only my own missions for now' }).click()
   await expect(page).toHaveURL(`${server.url}/`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('My missions')
-  await expect(menu(page).getByRole('link')).toHaveText(['My missions', 'Gallery'])
+  await expect(menu(page).getByRole('link')).toHaveText(['My missions', 'Gallery', 'Questions'])
   await expect(page.locator('.start-cta')).toHaveCount(0)
   await main(page).getByRole('button', { name: '+ Faith' }).click()
   await main(page).getByRole('textbox', { name: 'Add your own value' }).fill('Music')

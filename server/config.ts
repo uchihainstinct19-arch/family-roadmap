@@ -14,6 +14,8 @@ export type Config = {
   rateLimit: boolean
   showExamples: boolean
   onRailway: boolean
+  /** Who may see the insight page. Without it there is none. */
+  admin?: { email: string; password: string }
   /** Where browsers get the built files from, when not from this server. */
   cdnUrl?: string
 }
@@ -36,6 +38,9 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   }
   const cdnUrl = env.CDN_URL?.replace(/\/$/, '') || undefined
   if (cdnUrl && (!URL.canParse(cdnUrl) || new URL(cdnUrl).origin !== cdnUrl || !/^(https:|http:\/\/localhost(:|$))/.test(cdnUrl))) throw new Error('CDN_URL must be an https address without a path, like https://cdn.example.com')
+  const email = env.ADMIN_EMAIL?.trim().toLowerCase(), password = env.ADMIN_PASSWORD
+  if (Boolean(email) !== Boolean(password)) throw new Error('The admin page needs both ADMIN_EMAIL and ADMIN_PASSWORD')
+  if (password && password.length < 12) throw new Error('ADMIN_PASSWORD needs at least 12 characters')
   return {
     databaseUrl: env.DATABASE_URL!,
     authSecret: env.BETTER_AUTH_SECRET!,
@@ -48,6 +53,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     rateLimit: env.RATE_LIMIT !== 'false',
     showExamples: env.SHOW_EXAMPLES !== 'false',
     onRailway,
+    admin: email && password ? { email, password } : undefined,
     cdnUrl,
   }
 }

@@ -9,12 +9,16 @@ import { secureHeaders } from 'hono/secure-headers'
 import { streamSSE } from 'hono/streaming'
 import type pg from 'pg'
 import { toCard } from '../shared/names.ts'
+import { exampleFamilies } from '../shared/examples.ts'
 import { readMe } from './account.ts'
+import { adminRoutes } from './admin.ts'
 import type { Auth } from './auth.ts'
 import type { Config } from './config.ts'
 import { readSource } from './copy.ts'
-import { createFamily, readFamily, readGallery, type Gallery } from './families.ts'
+import { createFamily, isShownToOthers, readFamily, readGallery, type Gallery } from './families.ts'
 import { familyRoutes } from './family-routes.ts'
+import { forget } from './forget.ts'
+import { createCounter, readSource as readHost } from './insight.ts'
 import { invalid, isId, readBody, readName } from './input.ts'
 import { acceptInvitation, declineInvitation, readInvitation } from './invitations.ts'
 import { createLimiter } from './limit.ts'
@@ -43,6 +47,7 @@ export function createApp({ config, pool, auth, hub }: Deps) {
   const noindex = createMiddleware(async (c, next) => { await next(); c.header('X-Robots-Tag', 'noindex') })
   app.use('/f/*', noindex)
   app.use('/join/*', noindex)
+  app.use('/admin', noindex)
   app.use('/api/families/*', noindex)
   app.use('/api/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store') })
   const atMost = (kb: number) => bodyLimit({ maxSize: kb * 1024, onError: c => c.json({ error: 'too_large' }, 413) })
@@ -112,6 +117,23 @@ export function createApp({ config, pool, auth, hub }: Deps) {
     await pool.query('update "user" set language = $2 where id = $1', [c.get('userId'), body.language])
     return c.body(null, 204)
   })
+
+  api.delete('/me', signedIn, async c => {
+    const userId = c.get('userId'), familyId = await forget(pool, userId)
+    for (const space of [userId, familyId]) if (space) hub.changed(space)
+    return c.body(null, 204)
+  })
+
+  /** Counts a visit, or that a family was opened. Keeps no address, no browser name and nothing about who. */
+  const counter = createCounter(pool), examples = new Set(exampleFamilies(en => en).map(f => f.id))
+  api.post('/visit', limited(120, 1), async c => {
+    const { from, family } = await readBody(c.req), agent = c.req.header('user-agent') ?? '', address = c.get('address')
+    if (/bot|crawl|spider/i.test(agent)) return c.body(null, 204)
+    if (family === undefined) await counter.visit(address, agent, readHost(from, new URL(origin).hostname))
+    else if (typeof family === 'string' && (config.showExamples && examples.has(family) || await isShownToOthers(pool, family, c.get('userId')))) await counter.open(address, agent, family)
+    return c.body(null, 204)
+  })
+  if (config.admin) api.route('/admin', adminRoutes({ admin: config.admin, pool, config, limitLogins: limited(10, 15) }))
 
   api.post('/me/notices/read', signedIn, async c => {
     await markRead(pool, c.get('userId'))

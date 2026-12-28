@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { exampleFamilies } from '../../shared/examples.ts'
@@ -14,6 +14,7 @@ import { RoadmapState } from '../components/RoadmapState.tsx'
 import { useStartDialog } from '../components/StartDialog.tsx'
 import { ValuesMatrix } from '../components/ValuesMatrix.tsx'
 import { VisionBoard } from '../components/VisionBoard.tsx'
+import { api } from '../lib/api.ts'
 import { useDesk } from '../lib/desk.tsx'
 import { useFavorites } from '../lib/favorites.ts'
 import { useLang } from '../lib/lang.tsx'
@@ -30,7 +31,8 @@ export function FamilyPage() {
   const example = useMemo(() => (config.showExamples ? exampleFamilies(t).find(f => f.id === id) : undefined), [id, t, config])
   const { state, load } = useLoad<PublicFamily>(example ? null : `/families/${encodeURIComponent(id)}`)
 
-  const family = example ?? state
+  const family = example ?? state, shown = typeof family === 'object' ? family.id : null
+  useEffect(() => { if (shown) api('/visit', 'POST', { family: shown }).catch(() => {}) }, [shown])
   if (family === 'missing') return <NotFound />
   if (typeof family === 'string') return <LoadState state={family} retry={load} />
 

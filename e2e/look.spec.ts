@@ -148,7 +148,7 @@ test('with reduced motion nothing moves on any page', async ({ page, server }) =
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await still(path)
   }
-  for (const path of ['/gallery', `/f/${publicId}`, `/f/${publicId}?view=vision`, `/f/${publicId}?view=values`, '/nowhere']) await visit(path)
+  for (const path of ['/gallery', `/f/${publicId}`, `/f/${publicId}?view=vision`, `/f/${publicId}?view=values`, '/faq', '/nowhere']) await visit(path)
   await signInAs(page, server, userIds.wife)
   for (const [path, first] of [['/', '.db button'], ['/journey', '.br-hit'], ...LATER.map(p => [p, '']), ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard']]) {
     await visit(path)
@@ -214,7 +214,7 @@ for (const lang of ['en', 'id'] as const) {
       await page.waitForLoadState('networkidle')
       await look(path)
     }
-    for (const path of ['/gallery', `/f/${publicId}`, `/f/${publicId}?view=vision`, `/f/${publicId}?view=values`, '/nowhere', '/join/nothing']) await visit(path)
+    for (const path of ['/gallery', `/f/${publicId}`, `/f/${publicId}?view=vision`, `/f/${publicId}?view=values`, '/faq', '/nowhere', '/join/nothing']) await visit(path)
     await signInAs(page, server, userIds.wife)
     for (const [path, first] of [['/', '.db button'], ['/journey', '.br-hit'], ...LATER.map(p => [p, '']), ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard'], ['/gallery', '']]) {
       await visit(path)
@@ -251,7 +251,7 @@ test('everything to press is big enough for a finger', async ({ page, server }, 
     await page.waitForLoadState('networkidle')
     expect.soft(await small(page), path).toEqual([])
   }
-  for (const path of ['/gallery', '/f/example-santoso', `/f/${publicId}?view=vision`, '/nowhere']) await visit(path)
+  for (const path of ['/gallery', '/f/example-santoso', `/f/${publicId}?view=vision`, '/faq', '/nowhere']) await visit(path)
   await signInAs(page, server, userIds.wife)
   for (const [path, first] of [['/', '.db button'], ['/journey', '.br-hit'], ...LATER.map(p => [p, '']), ['/family', ''], ['/vision', '.vb-m'], ['/values', '.vchip'], ['/missions', '.mcard']]) {
     await visit(path)

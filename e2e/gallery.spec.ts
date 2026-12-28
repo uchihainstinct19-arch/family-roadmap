@@ -102,7 +102,7 @@ test('the gallery on the desk', async ({ page, server }) => {
 
   await call(page, server, 'POST', '/auth/sign-in/anonymous', {})
   await page.reload()
-  await expect(dock(page).getByRole('link')).toHaveText(['My missions', 'Gallery'])
+  await expect(dock(page).getByRole('link')).toHaveText(['My missions', 'Gallery', 'Questions'])
   await expect(page.locator('.gcard')).toHaveCount(7)
   await expect(page.locator('.start-cta')).toHaveCount(0)
   await noSidewaysScroll(page)

@@ -98,6 +98,12 @@ export async function readFamily(pool: pg.Pool, publicId: string, userId: string
   return (await publicView(pool, rows.map(r => r.id)))[0] ?? null
 }
 
+/** Whether this is a listed family, and not the reader's own. */
+export const isShownToOthers = async (pool: pg.Pool, publicId: string, userId: string | null): Promise<boolean> =>
+  Boolean((await pool.query(
+    `select 1 from family f where public_id = $1 and listed_in_gallery and other_start_of is null
+       and not exists (select 1 from family_member m where m.family_id = f.id and m.user_id = $2)`, [publicId, userId])).rowCount)
+
 const PAGE = 24
 export type Gallery = { own: (GalleryCard & { listed: boolean }) | null; cards: GalleryCard[]; next: string | null }
 

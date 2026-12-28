@@ -14,7 +14,7 @@ export function Header() {
   return (
     <header className="top">
       <Link className="brand" to="/gallery"><span className="logo" aria-hidden="true"><Icon name="route" /></span><b>{t('Family Roadmap', 'Peta Keluarga')}</b></Link>
-      <nav className="nav" aria-label={t('Main', 'Utama')}><NavLink to="/gallery" end>{t('Gallery', 'Galeri')}</NavLink></nav>
+      <nav className="nav" aria-label={t('Main', 'Utama')}><NavLink to="/gallery" end>{t('Gallery', 'Galeri')}</NavLink><NavLink to="/faq">{t('Questions', 'Tanya jawab')}</NavLink></nav>
       <div className="top-right">
         <ThemeMenu />
         <LangSwitch />

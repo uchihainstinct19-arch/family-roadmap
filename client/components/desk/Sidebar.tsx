@@ -66,6 +66,7 @@ export function ProfileMenu({ full = false }: { full?: boolean }) {
       <p className="menu-head"><b>{me.name}</b><small>{me.email ?? role ?? t('Only in this browser', 'Hanya di peramban ini')}</small></p>
       {family && <Link className="menu-item" to="/family"><Icon name="sliders" size={16} />{t('Family settings', 'Pengaturan keluarga')}</Link>}
       {(!me.anonymous || hasLogin(config)) && <Link className="menu-item" to={`${home}#keep`}><Icon name="lock" size={16} />{me.anonymous ? t('Attach a login', 'Hubungkan login') : t('Your login', 'Login Anda')}</Link>}
+      <Link className="menu-item" to="/faq#delete"><Icon name="ask" size={16} />{t('Delete my data', 'Hapus data saya')}</Link>
       {!me.anonymous && <button className="menu-item" onClick={signOut}><Icon name="out" size={16} />{t('Sign out', 'Keluar')}</button>}
     </Menu>
   )
@@ -94,7 +95,7 @@ export function PhoneMenu() {
 /** The pages used most, along the bottom of a phone. */
 export function TabBar() {
   const { t } = useLang(), { me } = useMe()
-  const all = places(me?.family ?? null, t).flatMap(g => g.items), wanted = me?.family ? ['/', '/journey', '/missions', '/vision', '/family'] : ['/', '/gallery']
+  const all = places(me?.family ?? null, t).flatMap(g => g.items), wanted = me?.family ? ['/', '/journey', '/missions', '/vision', '/family'] : ['/', '/gallery', '/faq']
   return (
     <nav className="tabs" aria-label={t('Main', 'Utama')}>
       {wanted.map(to => all.find(p => p.to === to)!).map(p => <NavLink key={p.to} to={p.to} end className="tab"><Icon name={p.icon} size={20} /><span>{p.name}</span></NavLink>)}

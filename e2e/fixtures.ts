@@ -16,6 +16,7 @@ export const test = base.extend<{ fresh: void }, { server: Server }>({
       env: {
         PATH: process.env.PATH, PORT: String(port), DATABASE_URL: database, BETTER_AUTH_URL: url,
         BETTER_AUTH_SECRET: 'browser-test-secret-'.repeat(2), MAIL_LOG_CODES: 'true', RATE_LIMIT: 'false',
+        ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'browser-test-password',
       },
     })
     let log = ''
@@ -43,7 +44,7 @@ export const test = base.extend<{ fresh: void }, { server: Server }>({
   baseURL: async ({ server }, use) => use(server.url),
   fresh: [async ({ server }, use) => {
     // The page of the test before may still have a request open, which can deadlock with this.
-    const empty = () => server.pool.query('delete from family; delete from "user"; delete from verification')
+    const empty = () => server.pool.query('delete from family; delete from "user"; delete from verification; delete from insight')
     await empty().catch(empty)
     await use()
   }, { auto: true }],

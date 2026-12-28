@@ -35,6 +35,17 @@ export async function linkAccount(pool: pg.Pool, from: string, to: string): Prom
   })
 }
 
+/** What becomes of a family once one of the two has left it: the other keeps it, and the missions of both. */
+export async function stayBehind(c: pg.PoolClient, familyId: string, from: string, partner: { user_id: string; role: 'wife' | 'husband' }): Promise<void> {
+  await c.query('update mission set owner_user_id = $3 where family_id = $1 and owner_user_id = $2 and shared', [familyId, from, partner.user_id])
+  // Published versions hold the missions of the person who left, so the roadmap comes down.
+  await c.query('delete from roadmap_version where family_id = $1', [familyId])
+  // Deciding together starts again with the next partner.
+  await c.query(`update family set review_state = 'before', confirmed_by_wife = false, confirmed_by_husband = false, plan_changed = true, listed_in_gallery = false where id = $1`, [familyId])
+  await c.query('delete from activity where family_id = $1', [familyId])
+  await c.query(`update family_vision set agreed_by_${partner.role === 'wife' ? 'husband' : 'wife'} = false where family_id = $1`, [familyId])
+}
+
 /** The person already has a family. Their missions leave the new one, and it waits for them or stays with a partner, whose name this gives. */
 async function setAside(c: pg.PoolClient, familyId: string, from: string, to: string): Promise<string | null> {
   const { rows: [left] } = await c.query<{ role: 'wife' | 'husband'; name: string }>('delete from family_member where user_id = $1 returning role, name', [from])
@@ -42,17 +53,10 @@ async function setAside(c: pg.PoolClient, familyId: string, from: string, to: st
   await c.query('update note set author_name = $3 where family_id = $1 and author_id = $2', [familyId, from, left.name])
   await c.query('delete from notification where family_id = $1 and user_id = $2', [familyId, from])
   await c.query(`update invitation set status = 'revoked' where family_id = $1 and status = 'pending'`, [familyId])
-  const { rows: [partner] } = await c.query<{ user_id: string; name: string }>('select user_id, name from family_member where family_id = $1', [familyId])
+  const { rows: [partner] } = await c.query<{ user_id: string; role: 'wife' | 'husband'; name: string }>('select user_id, role, name from family_member where family_id = $1', [familyId])
   if (partner) {
-    await c.query('update mission set owner_user_id = $3 where family_id = $1 and owner_user_id = $2 and shared', [familyId, from, partner.user_id])
-    // Published versions hold the missions of the person who left, so the roadmap comes down.
-    await c.query('delete from roadmap_version where family_id = $1', [familyId])
-    // Deciding together starts again with the next partner.
-    await c.query(`update family set review_state = 'before', confirmed_by_wife = false, confirmed_by_husband = false, plan_changed = true where id = $1`, [familyId])
-    await c.query('delete from activity where family_id = $1', [familyId])
-    await c.query('update family set listed_in_gallery = false where id = $1', [familyId])
+    await stayBehind(c, familyId, from, partner)
     await notify(c, familyId, 'left', { name: left.name })
-    await c.query(`update family_vision set agreed_by_${left.role} = false where family_id = $1`, [familyId])
   } else {
     await c.query('update family set other_start_of = $2, listed_in_gallery = false where id = $1', [familyId, to])
   }

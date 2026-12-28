@@ -14,7 +14,7 @@ async function asMaya(page: Page, server: Server, options: Parameters<typeof see
 }
 const inviteLink = (page: Page, server: Server) => call(page, server, 'POST', '/family/invitation')
 
-const ALL = ['/', '/journey', '/family', '/values', '/vision', '/missions', '/ready', '/compare', '/review', '/plan', '/gallery']
+const ALL = ['/', '/journey', '/family', '/values', '/vision', '/missions', '/ready', '/compare', '/review', '/plan', '/gallery', '/faq']
 test('everything on the desk leads somewhere', async ({ page, server }) => {
   test.slow()
   const problems = watch(page, server.url)
@@ -164,7 +164,7 @@ test('people without a family have a desk of their own', async ({ page, server }
   await call(page, server, 'POST', '/auth/sign-in/anonymous', {})
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'My missions' })).toBeVisible()
-  await expect(dock(page).getByRole('link')).toHaveText(['My missions', 'Gallery'])
+  await expect(dock(page).getByRole('link')).toHaveText(['My missions', 'Gallery', 'Questions'])
   await expect(page.getByRole('button', { name: 'Start our family' })).toBeVisible()
   await expect(page.getByText('Three ways to flag a mission')).toBeVisible()
   await expect(page.locator('.rail').getByRole('link', { name: /Vision|Values/ })).toHaveCount(0)

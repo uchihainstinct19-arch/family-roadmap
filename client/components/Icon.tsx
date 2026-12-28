@@ -27,6 +27,7 @@ const ICONS = {
   menu: <><path d="M4 7h16M4 12h16M4 17h16"/></>,
   plus: <><path d="M12 5v14M5 12h14"/></>,
   out: <><path d="M14 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8M11 12h9M17 9l3 3-3 3"/></>,
+  ask: <><circle cx="12" cy="12" r="8.5"/><path d="M9.500 9.700a2.600 2.600 0 1 1 3.700 2.400c-.8.4-1.200.9-1.200 1.800M12 16.800v.1"/></>,
   lock: <><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></>,
 }
 export type IconName = keyof typeof ICONS

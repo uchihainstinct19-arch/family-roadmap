@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import type { Gallery as GalleryPage } from '../../server/families.ts'
 import { exampleFamilies } from '../../shared/examples.ts'
 import { toCard } from '../../shared/names.ts'
@@ -118,6 +119,7 @@ export function Gallery() {
       {state === 'ready' && next && <p className="g-more"><button className="btn ghost" onClick={() => load(next)}>{t('Show more', 'Tampilkan lagi')}</button></p>}
       {examples.length > 0 && <p className="quiet g-note">{t('Families marked as examples are invented.', 'Keluarga bertanda contoh adalah rekaan.')}</p>}
       </>}
+      <p className="quiet g-note">{t('We never sell or share your data.', 'Data Anda tidak pernah kami jual atau bagikan.')} <Link className="link" to="/faq">{t('How we treat it', 'Cara kami menjaganya')}</Link></p>
     </section>
   )
 }
